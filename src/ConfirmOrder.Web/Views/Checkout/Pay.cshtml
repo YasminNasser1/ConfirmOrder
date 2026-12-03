@@ -1,0 +1,115 @@
+@model PrepaidCheckoutOrderDto
+@{
+    ViewData["Title"] = $"الدفع الآمن للطلب #{Model.OrderNumber} - {Model.BrandName}";
+}
+
+<div class="container py-4" style="max-width: 680px;">
+    <div class="co-card shadow-lg border-0 overflow-hidden">
+        <!-- Top Brand Offer Banner -->
+        <div class="p-4 text-white text-center" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);">
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2 fw-bold small" style="background: rgba(16, 185, 129, 0.2); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.4);">
+                <i class="bi bi-stars"></i>
+                <span>عرض حصري لفترة محدودة — وفر @Model.DiscountPercent.ToString("0.#")% عند الدفع الآن</span>
+            </div>
+            <h4 class="fw-bold mb-1">صفحة الدفع السريع — @Model.BrandName</h4>
+            <p class="small text-light opacity-75 mb-0">للطلب المؤكد رقم <span class="font-mono-num fw-bold">#@Model.OrderNumber</span> باسم أ/ @Model.CustomerName</p>
+        </div>
+
+        <div class="co-card-body p-4">
+            @if (Model.PaymentStatus == OrderPaymentStatus.PaidOnline)
+            {
+                <div class="text-center py-4">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 80px; height: 80px; background: #ECFDF5; color: #059669;">
+                        <i class="bi bi-check-circle-fill display-4"></i>
+                    </div>
+                    <h4 class="fw-bold text-success mb-2">تم دفع هذا الطلب بنجاح قبل الشحن! ✅</h4>
+                    <p class="text-secondary mb-3">
+                        تم سداد مبلغ <strong class="text-dark font-mono-num">@Model.FinalPayableAmount.ToString("N2") @Model.Currency</strong>
+                        وبدأ فريق <strong>@Model.BrandName</strong> تجهيز طلبك للشحن السريع.
+                    </p>
+                    <div class="p-3 rounded-3 bg-light border d-inline-block text-start small">
+                        <div><strong>رقم العملية:</strong> <span class="font-mono-num">@Model.PaymentTransactionId</span></div>
+                        <div><strong>وسيلة الدفع:</strong> @Model.PaidWithMethod</div>
+                        <div><strong>وقت الدفع:</strong> <span class="font-mono-num">@Model.PaidAt?.ToString("yyyy/MM/dd hh:mm tt")</span></div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- Order Summary with 5% Discount Calculation -->
+                <div class="p-3 rounded-4 mb-4" style="background-color: #F8FAFC; border: 1.5px solid #E2E8F0;">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-receipt text-primary me-1"></i> ملخص الطلب والخصم الفوري</h6>
+
+                    @foreach (var item in Model.Items)
+                    {
+                        <div class="d-flex justify-content-between align-items-center small py-1">
+                            <span>@item.ProductName @(!string.IsNullOrWhiteSpace(item.Variant) ? $"({item.Variant})" : "") <strong class="font-mono-num">x@(item.Quantity)</strong></span>
+                            <span class="font-mono-num fw-semibold">@item.UnitPrice.ToString("N2") @Model.Currency</span>
+                        </div>
+                    }
+
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                        <span>إجمالي الطلب قبل الخصم:</span>
+                        <span class="font-mono-num text-decoration-line-through">@Model.OriginalAmount.ToString("N2") @Model.Currency</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small text-success fw-bold mb-2">
+                        <span><i class="bi bi-gift-fill me-1"></i> خصم الدفع المسبق (@Model.DiscountPercent.ToString("0.#")%):</span>
+                        <span class="font-mono-num">- @Model.DiscountAmount.ToString("N2") @Model.Currency</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-bold text-dark">المبلغ المطلوب دفعه الآن:</span>
+                        <span class="fs-4 fw-bold text-primary font-mono-num">@Model.FinalPayableAmount.ToString("N2") <span class="fs-6">@Model.Currency</span></span>
+                    </div>
+                </div>
+
+                <!-- Payment Methods Form (Apple Pay / Visa / Mobile Wallet) -->
+                <form asp-action="CompletePayment" method="post">
+                    <input type="hidden" name="OrderId" value="@Model.OrderId" />
+
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-shield-check text-success me-1"></i> اختر وسيلة الدفع الآمنة</h6>
+
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        <label class="p-3 rounded-3 border d-flex align-items-center justify-content-between" style="cursor: pointer; background: #fff;">
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="radio" name="PaymentMethod" value="@PaymentMethodType.ApplePay" class="form-check-input mt-0" checked />
+                                <div>
+                                    <div class="fw-bold text-dark"><i class="bi bi-apple me-1"></i> Apple Pay</div>
+                                    <div class="text-muted small">دفع فوري بضغطة واحدة عبر Apple Pay</div>
+                                </div>
+                            </div>
+                            <span class="badge bg-dark px-3 py-2">Apple Pay</span>
+                        </label>
+
+                        <label class="p-3 rounded-3 border d-flex align-items-center justify-content-between" style="cursor: pointer; background: #fff;">
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="radio" name="PaymentMethod" value="@PaymentMethodType.VisaMastercard" class="form-check-input mt-0" />
+                                <div>
+                                    <div class="fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill text-primary me-1"></i> بطاقة بنكية (Visa / Mastercard / ميزة)</div>
+                                    <div class="text-muted small">دفع آمن ومشفر 100% بجميع البطاقات البنكية</div>
+                                </div>
+                            </div>
+                            <span class="badge bg-primary px-3 py-2">VISA / MC</span>
+                        </label>
+
+                        <label class="p-3 rounded-3 border d-flex align-items-center justify-content-between" style="cursor: pointer; background: #fff;">
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="radio" name="PaymentMethod" value="@PaymentMethodType.MobileWallet" class="form-check-input mt-0" />
+                                <div>
+                                    <div class="fw-bold text-dark"><i class="bi bi-phone-fill text-success me-1"></i> المحفظة الإلكترونية (فودافون كاش / انستاباي / اتصالات)</div>
+                                    <div class="text-muted small">ادفع مباشرة من محفظة موبايلك</div>
+                                </div>
+                            </div>
+                            <span class="badge bg-success px-3 py-2">Wallet</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-emerald w-100 py-3 fs-5 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-lock-fill"></i>
+                        <span>Pay Now — ادفع @Model.FinalPayableAmount.ToString("N2") @Model.Currency ووفر @Model.DiscountPercent.ToString("0.#")%</span>
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

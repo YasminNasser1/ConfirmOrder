@@ -1,0 +1,145 @@
+@model OrdersListViewModel
+@{
+    ViewData["Title"] = "إدارة الأوردرات";
+    var selected = Model.SelectedStatus;
+    var paged = Model.Orders;
+}
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">سجل وإدارة الأوردرات</h4>
+        <p class="text-muted small mb-0">تصفح جميع الطلبات الواردة من متجرك، ابحث برقم الطلب أو العميل، وتابع حالة التأكيد عبر الواتساب.</p>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#simOrderModal">
+        <i class="bi bi-plus-lg"></i>
+        <span>أوردر تجريبي (Simulate)</span>
+    </button>
+</div>
+
+<!-- Orders Table Card with Integrated Filter Bar -->
+<div class="co-card">
+    <div class="co-card-header flex-wrap gap-3">
+        <!-- Segmented Status Filter Pills -->
+        <div class="co-filter-pills flex-wrap">
+            <a asp-action="Orders"
+               asp-route-search="@Model.SearchQuery"
+               class="co-filter-pill @(selected == null ? "active" : "")">
+                <span>الكل</span>
+            </a>
+            <a asp-action="Orders"
+               asp-route-status="@OrderStatus.Confirmed"
+               asp-route-search="@Model.SearchQuery"
+               class="co-filter-pill @(selected == OrderStatus.Confirmed ? "active" : "")">
+                <span class="co-badge-dot" style="background-color: #10B981;"></span>
+                <span>مؤكد</span>
+            </a>
+            <a asp-action="Orders"
+               asp-route-status="@OrderStatus.ConfirmationSent"
+               asp-route-search="@Model.SearchQuery"
+               class="co-filter-pill @(selected == OrderStatus.ConfirmationSent ? "active" : "")">
+                <span class="co-badge-dot" style="background-color: #3B82F6;"></span>
+                <span>تحت المراجعة</span>
+            </a>
+            <a asp-action="Orders"
+               asp-route-status="@OrderStatus.SupportRequested"
+               asp-route-search="@Model.SearchQuery"
+               class="co-filter-pill @(selected == OrderStatus.SupportRequested ? "active" : "")">
+                <span class="co-badge-dot" style="background-color: #F59E0B;"></span>
+                <span>طلب دعم</span>
+            </a>
+            <a asp-action="Orders"
+               asp-route-status="@OrderStatus.Cancelled"
+               asp-route-search="@Model.SearchQuery"
+               class="co-filter-pill @(selected == OrderStatus.Cancelled ? "active" : "")">
+                <span class="co-badge-dot" style="background-color: #EF4444;"></span>
+                <span>ملغي</span>
+            </a>
+        </div>
+
+        <!-- Search Form -->
+        <form asp-action="Orders" method="get" class="co-search-bar flex-wrap">
+            @if (selected.HasValue)
+            {
+                <input type="hidden" name="status" value="@selected.Value" />
+            }
+
+            <div class="co-search-input-wrap" style="min-width: 250px;">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" value="@Model.SearchQuery" id="ordersSearchBox" class="form-control form-control-sm" placeholder="ابحث برقم الطلب، العميل، الموبايل..." onkeyup="filterTableRows('ordersSearchBox', 'ordersListTable')" />
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <a asp-action="Orders" asp-route-status="@selected" class="btn btn-sm btn-light border text-muted" title="مسح البحث">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            }
+            <button type="submit" class="btn btn-sm btn-light border text-dark">بحث</button>
+        </form>
+    </div>
+
+    @if (!paged.Items.Any())
+    {
+        <div class="text-center py-5 px-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 56px; height: 56px; background: #F1F5F9; color: #64748B;">
+                <i class="bi bi-bag-x fs-3"></i>
+            </div>
+            <h6 class="fw-semibold text-secondary mb-0">
+                @(!string.IsNullOrWhiteSpace(Model.SearchQuery) || selected.HasValue ? "لا توجد أوردرات مطابقة للبحث أو الفلتر الحالي" : "لا توجد أوردرات مسجلة بعد")
+            </h6>
+        </div>
+    }
+    else
+    {
+        <partial name="_OrdersTablePartial" model='new OrdersTableViewModel { Items = paged.Items, TableId = "ordersListTable", ShowStoreSyncColumn = true }' />
+        <partial name="_PaginationPartial" model='PaginationViewModel.FromPagedResult(paged, "Orders", "طلب", selected, Model.SearchQuery)' />
+    }
+</div>
+
+<!-- Simulate Order Modal -->
+<div class="modal fade" id="simOrderModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="SimulateNewOrder" method="post">
+                <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="co-stat-icon indigo">
+                            <i class="bi bi-send-check"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold mb-0">محاكاة استقبال أوردر جديد</h6>
+                            <span class="text-muted small">سيتم إرسال رسالة تأكيد واتساب للرقم المدخل فوراً</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label">اسم العميل</label>
+                        <input name="customerName" class="form-control" value="ياسمين ناصر" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">رقم موبايل العميل (واتساب)</label>
+                        <input name="customerPhone" class="form-control font-mono-num" value="01099887766" dir="ltr" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">اسم المنتج</label>
+                        <input name="productName" class="form-control" value="Knitted Blouse - Baby Pink" required />
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label">إجمالي الطلب (ج.م)</label>
+                        <input name="totalAmount" type="number" step="0.01" class="form-control font-mono-num" value="879.00" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top pt-3 pb-3 px-4">
+                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-send"></i>
+                        <span>إرسال الأوردر الآن</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

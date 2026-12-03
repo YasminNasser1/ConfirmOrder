@@ -1,0 +1,113 @@
+@model OrdersTableViewModel
+
+<div class="table-responsive">
+    <table class="table co-table" id="@Model.TableId">
+        <thead>
+            <tr>
+                <th>رقم الطلب</th>
+                <th>العميل</th>
+                <th>رقم الواتساب</th>
+                <th>المنصة</th>
+                <th>الإجمالي والدفع</th>
+                <th>حالة الطلب</th>
+                <th>ملاحظات / سبب الإلغاء</th>
+                @if (Model.ShowStoreSyncColumn)
+                {
+                    <th>مزامنة المتجر</th>
+                }
+                <th class="text-end"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in Model.Items)
+            {
+                var statusInfo = OrderUiHelper.GetStatusDisplay(order.Status);
+                var paymentInfo = OrderUiHelper.GetPaymentStatusDisplay(order.PaymentStatus);
+                var initial = OrderUiHelper.GetAvatarInitial(order.CustomerName);
+                <tr>
+                    <td>
+                        <a asp-controller="Dashboard" asp-action="OrderDetails" asp-route-id="@order.Id" class="fw-bold text-dark text-decoration-none font-mono-num">
+                            #@order.OrderNumber
+                        </a>
+                        <div class="text-muted font-mono-num" style="font-size: 0.73rem;">@order.CreatedAt.ToString("yyyy/MM/dd hh:mm tt")</div>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="co-customer-avatar">@initial</div>
+                            <span class="fw-semibold text-dark">@order.CustomerName</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="d-inline-flex align-items-center gap-1 font-mono-num text-secondary" dir="ltr" style="font-size: 0.84rem;">
+                            <i class="bi bi-whatsapp text-success"></i>
+                            @order.CustomerPhone
+                        </span>
+                    </td>
+                    <td>
+                        <span class="co-badge co-badge-slate">@order.PlatformType</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold text-dark font-mono-num">@order.TotalAmount.ToString("N2")</span>
+                            <span class="text-muted small">@order.Currency</span>
+                        </div>
+                        @if (order.PaymentStatus != OrderPaymentStatus.CashOnDelivery)
+                        {
+                            <div class="mt-1">
+                                <span class="co-badge @paymentInfo.BadgeClass" style="font-size: 0.68rem; padding: 0.15rem 0.5rem;">
+                                    <i class="bi @paymentInfo.IconClass"></i>
+                                    @paymentInfo.Label
+                                </span>
+                            </div>
+                        }
+                    </td>
+                    <td>
+                        <span class="co-status-badge @statusInfo.BadgeClass">
+                            <i class="bi @statusInfo.IconClass"></i>
+                            <span>@statusInfo.Label</span>
+                        </span>
+                        @if (order.VoiceCallStatus is VoiceCallStatus.ConfirmedByVoice or VoiceCallStatus.CancelledByVoice)
+                        {
+                            <span class="co-badge co-badge-blue ms-1" style="font-size: 0.68rem;">
+                                <i class="bi bi-robot"></i> AI
+                            </span>
+                        }
+                    </td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(order.CancellationReason))
+                        {
+                            <span class="text-danger small fw-semibold">
+                                @order.CancellationReason
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-muted small">—</span>
+                        }
+                    </td>
+                    @if (Model.ShowStoreSyncColumn)
+                    {
+                        <td>
+                            @if (order.IsSyncedToStore)
+                            {
+                                <span class="co-badge co-badge-emerald">
+                                    <i class="bi bi-check2"></i> متزامن
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">محلي</span>
+                            }
+                        </td>
+                    }
+                    <td class="text-end">
+                        <a asp-controller="Dashboard" asp-action="OrderDetails" asp-route-id="@order.Id" class="btn btn-sm btn-light border text-secondary d-inline-flex align-items-center gap-1">
+                            <span>التفاصيل</span>
+                            <i class="bi bi-chevron-left" style="font-size: 0.7rem;"></i>
+                        </a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

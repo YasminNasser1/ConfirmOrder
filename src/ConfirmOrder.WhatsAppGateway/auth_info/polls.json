@@ -1,0 +1,56 @@
+{
+  "3EB052618A1E33BB76B238": {
+    "messageSecretHex": "f299477709f29ea184a6d600fb8e06b4c8e6414fc3ab23fa43908a4fad744322",
+    "optionsMap": {
+      "df3560e8886f3c7d031c7813440095f65bc72fe7a507a0691d740da221ba586f": {
+        "id": "CONFIRM_ORDER",
+        "title": "✅ تأكيد الأوردر"
+      },
+      "bb771249f860cee990f588f6b23f22a3819ed45005e6881aa459c255ea42b0c7": {
+        "id": "CANCEL_ORDER",
+        "title": "❌ إلغاء الأوردر"
+      },
+      "d1490945c95cd9769e8899f78465b8101cd7328c7ccad130f2945afe403b3c88": {
+        "id": "REQUEST_SUPPORT",
+        "title": "📞 طلب الدعم"
+      }
+    },
+    "createdAt": "2026-11-25T20:16:13.217Z"
+  },
+  "3EB030DC70E7533349B47E": {
+    "messageSecretHex": "4bc59a90d33f548407164e3530f320b77f766c06534f72ec3e06bdeebd958660",
+    "optionsMap": {
+      "df3560e8886f3c7d031c7813440095f65bc72fe7a507a0691d740da221ba586f": {
+        "id": "CONFIRM_ORDER",
+        "title": "✅ تأكيد الأوردر"
+      },
+      "bb771249f860cee990f588f6b23f22a3819ed45005e6881aa459c255ea42b0c7": {
+        "id": "CANCEL_ORDER",
+        "title": "❌ إلغاء الأوردر"
+      },
+      "d1490945c95cd9769e8899f78465b8101cd7328c7ccad130f2945afe403b3c88": {
+        "id": "REQUEST_SUPPORT",
+        "title": "📞 طلب الدعم"
+      }
+    },
+    "createdAt": "2026-11-28T17:42:38.522Z"
+  },
+  "3EB0C25F84AE0F1DB609D0": {
+    "messageSecretHex": "0dc8acbbe90de34f888e0825bfe8b3ae135f01c67c30ea70ced3b4cac31e0792",
+    "optionsMap": {
+      "df3560e8886f3c7d031c7813440095f65bc72fe7a507a0691d740da221ba586f": {
+        "id": "CONFIRM_ORDER",
+        "title": "✅ تأكيد الأوردر"
+      },
+      "bb771249f860cee990f588f6b23f22a3819ed45005e6881aa459c255ea42b0c7": {
+        "id": "CANCEL_ORDER",
+        "title": "❌ إلغاء الأوردر"
+      },
+      "d1490945c95cd9769e8899f78465b8101cd7328c7ccad130f2945afe403b3c88": {
+        "id": "REQUEST_SUPPORT",
+        "title": "📞 طلب الدعم"
+      }
+    },
+    "createdAt": "2026-11-29T01:09:16.723Z"
+  }
+}

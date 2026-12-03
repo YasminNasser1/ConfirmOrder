@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ConfirmOrder.API/ConfirmOrder.API.csproj" />
+    <Project Path="src/ConfirmOrder.BLL/ConfirmOrder.BLL.csproj" />
+    <Project Path="src/ConfirmOrder.DAL/ConfirmOrder.DAL.csproj" />
+    <Project Path="src/ConfirmOrder.Shared/ConfirmOrder.Shared.csproj" />
+    <Project Path="src/ConfirmOrder.Web/ConfirmOrder.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ConfirmOrder.Tests/ConfirmOrder.Tests.csproj" />
+  </Folder>
+</Solution>

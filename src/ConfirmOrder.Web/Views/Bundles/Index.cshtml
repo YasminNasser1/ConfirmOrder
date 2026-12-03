@@ -1,0 +1,269 @@
+@model TenantBundleSettingsDto
+@{
+    ViewData["Title"] = "الباقات وإعدادات الأتمتة";
+    var packages = ViewBag.Packages as IReadOnlyList<BundlePackageDefinitionDto> ?? [];
+    var currentBundleInfo = OrderUiHelper.GetBundleDisplay(Model.CurrentBundle);
+    var quotaPercent = Model.MonthlyMessageQuota > 0
+        ? Math.Min(100, Math.Round((double)Model.UsedMessagesThisMonth / Model.MonthlyMessageQuota * 100, 1))
+        : 0;
+}
+
+<!-- Page Banner -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">باقات الرسائل وإعدادات الأتمتة</h4>
+        <p class="text-muted small mb-0">اختر الباقة المناسبة لمتجرك (1 ج.م للرسالة) وتحكم في ميزة التحصيل قبل الشحن ومكالمات الذكاء الاصطناعي.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="co-badge @currentBundleInfo.BadgeClass py-1 px-3">
+            <i class="bi @currentBundleInfo.IconClass"></i>
+            <span>@currentBundleInfo.Label</span>
+        </span>
+    </div>
+</div>
+
+<!-- Current Balance & Quota Overview -->
+<div class="co-card mb-4">
+    <div class="co-card-body">
+        <div class="row g-4 align-items-center">
+            <div class="col-md-4 border-end">
+                <div class="text-muted small fw-semibold mb-1">الرصيد المتبقي في الباقة</div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fs-2 fw-bold text-dark font-mono-num">@Model.RemainingMessages.ToString("N0")</span>
+                    <span class="text-muted small">رسالة متبقية</span>
+                </div>
+                <div class="small text-secondary mt-1">
+                    المستهلك: <strong class="font-mono-num">@Model.UsedMessagesThisMonth</strong> من أصل <strong class="font-mono-num">@Model.MonthlyMessageQuota.ToString("N0")</strong>
+                </div>
+            </div>
+            <div class="col-md-4 border-end">
+                <div class="d-flex justify-content-between small text-muted mb-2">
+                    <span>نسبة استهلاك الرصيد</span>
+                    <span class="fw-semibold font-mono-num">@quotaPercent%</span>
+                </div>
+                <div class="progress mb-2" style="height: 8px; border-radius: 99px; background-color: #E2E8F0;">
+                    <div class="progress-bar" role="progressbar" style="width: @(quotaPercent)%; background-color: var(--co-primary); border-radius: 99px;"></div>
+                </div>
+                <div class="small text-muted">
+                    <i class="bi bi-shield-check text-success me-1"></i>
+                    تعمل المميزات المفعلة ضمن حدود باقتك الحالية فقط.
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex align-items-center justify-content-between p-2 rounded-3 bg-light border">
+                        <span class="small fw-semibold"><i class="bi bi-whatsapp text-success me-1"></i> تأكيد الأوردرات عبر واتساب</span>
+                        <span class="co-badge co-badge-emerald">مفعل دائماً</span>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between p-2 rounded-3 bg-light border">
+                        <span class="small fw-semibold"><i class="bi bi-credit-card-2-front text-primary me-1"></i> التحصيل قبل الشحن (خصم @Model.PrepaidDiscountPercent%)</span>
+                        @if (Model.CanUsePrepaidUpsell && Model.EnablePrepaidUpsell)
+                        {
+                            <span class="co-badge co-badge-emerald">مفعل</span>
+                        }
+                        else if (Model.CanUsePrepaidUpsell)
+                        {
+                            <span class="co-badge co-badge-amber">متاح (متوقف)</span>
+                        }
+                        else
+                        {
+                            <span class="co-badge co-badge-slate"><i class="bi bi-lock"></i> مقفل</span>
+                        }
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between p-2 rounded-3 bg-light border">
+                        <span class="small fw-semibold"><i class="bi bi-telephone-outbound text-secondary me-1"></i> مكالمة الـ AI البديلة</span>
+                        @if (Model.CanUseAiVoiceFallback && Model.EnableAiVoiceFallback)
+                        {
+                            <span class="co-badge co-badge-emerald">مفعل (بعد @Model.VoiceCallFallbackDelayMinutes د)</span>
+                        }
+                        else if (Model.CanUseAiVoiceFallback)
+                        {
+                            <span class="co-badge co-badge-amber">متاح (متوقف)</span>
+                        }
+                        else
+                        {
+                            <span class="co-badge co-badge-slate"><i class="bi bi-lock"></i> مقفل</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3 Bundle Packages Cards -->
+<h6 class="fw-bold text-secondary mb-3">اختر باقة المتجر (Bundles)</h6>
+<div class="row row-cols-1 row-cols-lg-3 g-4 mb-4">
+    @foreach (var pkg in packages)
+    {
+        var isCurrent = Model.CurrentBundle == pkg.Tier;
+        var borderStyle = pkg.IsPopular ? "border: 1.5px solid var(--co-primary);" : "border: 1px solid var(--co-border);";
+        <div class="col">
+            <div class="co-card h-100 d-flex flex-column justify-content-between position-relative" style="@borderStyle">
+                <div class="co-card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h6 class="fw-bold text-dark mb-0" style="font-size: 1.05rem;">@pkg.Title</h6>
+                                @if (pkg.IsPopular)
+                                {
+                                    <span class="co-badge co-badge-indigo">الأكثر طلباً</span>
+                                }
+                            </div>
+                            <p class="text-muted small mb-0 mt-1">@pkg.Subtitle</p>
+                        </div>
+                        @if (isCurrent)
+                        {
+                            <span class="co-badge co-badge-emerald">باقتك الحالية</span>
+                        }
+                    </div>
+
+                    <div class="my-3 p-3 rounded-3 border" style="background-color: #F8FAFC;">
+                        <div class="fs-3 fw-bold text-dark font-mono-num">
+                            @pkg.PriceEgp.ToString("N0") <span class="fs-6 fw-normal text-muted">ج.م</span>
+                        </div>
+                        <div class="small text-secondary mt-1">
+                            <strong class="text-dark font-mono-num">@pkg.MessagesCount.ToString("N0")</strong> رسالة (@pkg.PricePerMessageEgp.ToString("0.00") ج.م للرسالة)
+                        </div>
+                    </div>
+
+                    <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                        @foreach (var feat in pkg.Features)
+                        {
+                            <li class="d-flex align-items-start gap-2 small text-secondary">
+                                <i class="bi bi-check2 text-success mt-1"></i>
+                                <span>@feat</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+
+                <div class="p-3 pt-0">
+                    <form asp-action="Subscribe" method="post">
+                        <input type="hidden" name="BundleTier" value="@pkg.Tier" />
+                        <input type="hidden" name="MessagesCount" value="@pkg.MessagesCount" />
+                        <button type="submit" class="btn @(pkg.IsPopular ? "btn-primary" : "btn-light border text-dark") w-100 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2">
+                            <span>@(isCurrent ? $"إعادة شحن +{pkg.MessagesCount:N0} رسالة" : $"الاشتراك في الباقة (+{pkg.MessagesCount:N0} رسالة)")</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Feature Configuration Panel (With Feature Gating Locks) -->
+<div class="co-card">
+    <div class="co-card-header">
+        <h6 class="co-card-title">
+            <i class="bi bi-sliders text-secondary"></i>
+            <span>إعدادات مميزات الباقة (الدفع قبل الشحن ومكالمات الـ AI)</span>
+        </h6>
+    </div>
+    <div class="co-card-body">
+        <form asp-action="UpdateSettings" method="post">
+            <div class="row g-4">
+                <!-- Feature 2 Settings: Prepaid 5% Discount Upsell -->
+                <div class="col-lg-6">
+                    <div class="p-3 rounded-3 h-100 border" style="background-color: @(Model.CanUsePrepaidUpsell ? "#FFFFFF" : "#F8FAFC");">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="co-stat-icon blue">
+                                    <i class="bi bi-credit-card-2-front"></i>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-0">التحصيل قبل الشحن (Prepaid Upsell)</h6>
+                                    <span class="text-muted small">إرسال عرض خصم فوري وزر Pay Now بعد تأكيد الواتساب</span>
+                                </div>
+                            </div>
+                            @if (!Model.CanUsePrepaidUpsell)
+                            {
+                                <span class="co-badge co-badge-slate">
+                                    <i class="bi bi-lock"></i> باقة Growth و Pro
+                                </span>
+                            }
+                        </div>
+
+                        <p class="small text-secondary mb-3">
+                            بعد التأكيد على واتساب، يرسل النظام عرضاً فورياً بخصم <strong>@(Model.PrepaidDiscountPercent)%</strong> مع رابط دفع إلكتروني (Apple Pay / بطاقات بنكية / محافظ) لتحويل الطلب إلى مدفوع قبل الشحن.
+                        </p>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="EnablePrepaidUpsell" value="true" id="enablePrepaidSwitch"
+                                   @(Model.EnablePrepaidUpsell ? "checked" : "")
+                                   @(!Model.CanUsePrepaidUpsell ? "disabled" : "") />
+                            <label class="form-check-label fw-semibold small" for="enablePrepaidSwitch">
+                                تفعيل إرسال عرض الدفع الإلكتروني الفوري بعد تأكيد الأوردر
+                            </label>
+                        </div>
+
+                        <div>
+                            <label class="form-label small">نسبة الخصم الفوري للدفع أونلاين (%)</label>
+                            <div class="input-group input-group-sm" style="max-width: 200px;">
+                                <input type="number" step="0.5" min="1" max="50" name="PrepaidDiscountPercent"
+                                       value="@Model.PrepaidDiscountPercent"
+                                       class="form-control font-mono-num"
+                                       @(!Model.CanUsePrepaidUpsell ? "readonly" : "") />
+                                <span class="input-group-text bg-light">% خصم</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feature 3 Settings: No Reply? We Call (#ivr-fallback) -->
+                <div class="col-lg-6">
+                    <div class="p-3 rounded-3 h-100 border" style="background-color: @(Model.CanUseAiVoiceFallback ? "#FFFFFF" : "#F8FAFC");">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="co-stat-icon emerald">
+                                    <i class="bi bi-telephone-outbound"></i>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-0">مكالمة الـ AI الصوتية البديلة</h6>
+                                    <span class="text-muted small">اتصال صوتي تلقائي عند عدم وجود واتساب أو تجاهل الرسالة</span>
+                                </div>
+                            </div>
+                            @if (!Model.CanUseAiVoiceFallback)
+                            {
+                                <span class="co-badge co-badge-slate">
+                                    <i class="bi bi-lock"></i> باقة Pro فقط
+                                </span>
+                            }
+                        </div>
+
+                        <p class="small text-secondary mb-3">
+                            في حال عدم وجود واتساب على رقم العميل أو عدم الرد على الرسالة خلال المهلة المحددة، يتصل النظام تلقائياً بصوت AI لتأكيد الطلب أو إلغائه.
+                        </p>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="EnableAiVoiceFallback" value="true" id="enableVoiceSwitch"
+                                   @(Model.EnableAiVoiceFallback ? "checked" : "")
+                                   @(!Model.CanUseAiVoiceFallback ? "disabled" : "") />
+                            <label class="form-check-label fw-semibold small" for="enableVoiceSwitch">
+                                تفعيل التحويل التلقائي لمكالمة الذكاء الاصطناعي الصوتية
+                            </label>
+                        </div>
+
+                        <div>
+                            <label class="form-label small">مهلة الانتظار قبل إجراء المكالمة (بالدقائق)</label>
+                            <div class="input-group input-group-sm" style="max-width: 200px;">
+                                <input type="number" min="1" max="1440" name="VoiceCallFallbackDelayMinutes"
+                                       value="@Model.VoiceCallFallbackDelayMinutes"
+                                       class="form-control font-mono-num"
+                                       @(!Model.CanUseAiVoiceFallback ? "readonly" : "") />
+                                <span class="input-group-text bg-light">دقيقة</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 text-end">
+                <button type="submit" class="btn btn-sm btn-primary px-4 py-2 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2"></i>
+                    <span>حفظ الإعدادات</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

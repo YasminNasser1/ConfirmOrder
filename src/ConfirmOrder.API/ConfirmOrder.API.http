@@ -1,0 +1,65 @@
+@ConfirmOrder.API_HostAddress = https://localhost:7227
+@Token = YOUR_JWT_TOKEN_HERE
+@TenantId = 81f959a3-e962-4883-9691-f3df2f78782a
+@ApiKey = co_live_48f18dbc9e125323137dbf08e8871c4bbe2254ed6b528bc9
+@WebhookSecret = whsec_c4fb3a0dc98575d113b13c560a5353a6b95ee963a3198ba8
+@OrderId = 8ae1bb0e-10b0-4dd6-9e8e-6f2c3cc18db6
+
+### 1. Health Check
+GET {{ConfirmOrder.API_HostAddress}}/health
+Accept: application/json
+
+### 2. Receive Order Webhook (EasyOrder Store - المتجر اللي ضفتيه في الشاشة)
+POST {{ConfirmOrder.API_HostAddress}}/api/webhooks/{{TenantId}}/easyorder
+secret: {{WebhookSecret}}
+Content-Type: application/json
+
+{
+  "id": "eo-1001",
+  "short_id": "1001",
+  "full_name": "Yasmin Customer",
+  "phone": "01099887766",
+  "total_cost": 879.00,
+  "cart_items": [
+    {
+      "product_name": "Knitted Blouse",
+      "variant_name": "Baby Pink - S/M",
+      "quantity": 1,
+      "price": 879.00
+    }
+  ]
+}
+
+### 3. Simulate Customer Clicking Confirm / Cancel / Support on WhatsApp
+# ButtonId options: "CONFIRM_ORDER", "CANCEL_ORDER", "REQUEST_SUPPORT"
+POST {{ConfirmOrder.API_HostAddress}}/api/whatsapp/simulate
+Content-Type: application/json
+
+{
+  "tenantId": "{{TenantId}}",
+  "customerPhone": "01099887766",
+  "buttonId": "CONFIRM_ORDER",
+  "textBody": null
+}
+
+### 4. Receive Order Webhook (Custom Store - لو ضفتي متجر نوعه Custom)
+POST {{ConfirmOrder.API_HostAddress}}/api/webhooks/{{TenantId}}/Custom
+X-Api-Key: {{ApiKey}}
+Content-Type: application/json
+
+{
+  "externalOrderId": "ORD-1002",
+  "orderNumber": "1002",
+  "customerName": "Sara",
+  "customerPhone": "01099887766",
+  "totalAmount": 879.00,
+  "currency": "ج.م",
+  "items": [
+    {
+      "productName": "Knitted Blouse",
+      "variant": "Baby Pink - S/M",
+      "quantity": 1,
+      "unitPrice": 879.00
+    }
+  ]
+}

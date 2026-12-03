@@ -1,0 +1,204 @@
+@model DashboardIndexViewModel
+@{
+    ViewData["Title"] = "لوحة التحكم";
+    var paged = Model.RecentOrders;
+    var selected = Model.SelectedStatus;
+}
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">نظرة عامة على الأوردرات</h4>
+        <p class="text-muted small mb-0">اضغط على أي كارت من المؤشرات بالأسفل لفلترة جدول الأوردرات مباشرة.</p>
+    </div>
+</div>
+
+@if (Model.Stats is not null)
+{
+    var quotaPercent = Model.Stats.MonthlyMessageQuota > 0
+        ? Math.Min(100, Math.Round((double)Model.Stats.UsedMessagesThisMonth / Model.Stats.MonthlyMessageQuota * 100, 1))
+        : 0;
+
+    <!-- Clickable KPI Cards -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-4">
+        <!-- 1. Total Orders -->
+        <div class="col">
+            <a asp-action="Index"
+               asp-route-search="@Model.SearchQuery"
+               class="co-stat-card clickable @(selected == null ? "active-card" : "")">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="co-stat-label">إجمالي الأوردرات</div>
+                        <div class="co-stat-value">@Model.Stats.TotalOrders</div>
+                    </div>
+                    <div class="co-stat-icon indigo">
+                        <i class="bi bi-box-seam"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                    <span>جميع الطلبات المسجلة</span>
+                    <i class="bi bi-arrow-left-short fs-5"></i>
+                </div>
+            </a>
+        </div>
+
+        <!-- 2. Under Review Orders -->
+        <div class="col">
+            <a asp-action="Index"
+               asp-route-status="@OrderStatus.Pending"
+               asp-route-search="@Model.SearchQuery"
+               class="co-stat-card clickable @(selected == OrderStatus.Pending || selected == OrderStatus.ConfirmationSent ? "active-card" : "")">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="co-stat-label">تحت المراجعة</div>
+                        <div class="co-stat-value">@Model.Stats.PendingOrders</div>
+                    </div>
+                    <div class="co-stat-icon blue">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                    <span>بانتظار رد العميل</span>
+                    <span class="text-primary fw-semibold">عرض الطلبات</span>
+                </div>
+            </a>
+        </div>
+
+        <!-- 3. Confirmed Orders -->
+        <div class="col">
+            <a asp-action="Index"
+               asp-route-status="@OrderStatus.Confirmed"
+               asp-route-search="@Model.SearchQuery"
+               class="co-stat-card clickable @(selected == OrderStatus.Confirmed ? "active-card" : "")">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="co-stat-label">الأوردرات المؤكدة</div>
+                        <div class="co-stat-value">@Model.Stats.ConfirmedOrders</div>
+                    </div>
+                    <div class="co-stat-icon emerald">
+                        <i class="bi bi-check2-circle"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                    <span>نسبة التأكيد</span>
+                    <span class="fw-semibold font-mono-num" style="color: var(--co-emerald);">
+                        @Model.Stats.ConfirmationRatePercent%
+                    </span>
+                </div>
+            </a>
+        </div>
+
+        <!-- 4. Cancelled & Support -->
+        <div class="col">
+            <div class="co-stat-card clickable @(selected == OrderStatus.Cancelled || selected == OrderStatus.SupportRequested ? "active-card" : "")"
+                 onclick="window.location.href='@Url.Action("Index", new { status = OrderStatus.Cancelled, search = Model.SearchQuery })'">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="co-stat-label">الأوردرات الملغاة</div>
+                        <div class="co-stat-value">@Model.Stats.CancelledOrders</div>
+                    </div>
+                    <div class="co-stat-icon rose">
+                        <i class="bi bi-x-circle"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                    <span>طلبات الدعم</span>
+                    <a asp-action="Index"
+                       asp-route-status="@OrderStatus.SupportRequested"
+                       asp-route-search="@Model.SearchQuery"
+                       class="text-decoration-none fw-semibold"
+                       style="color: var(--co-amber);"
+                       onclick="event.stopPropagation();">
+                        @Model.Stats.SupportRequestedOrders طلب دعم
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Monthly Quota -->
+        <div class="col">
+            <div class="co-stat-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="co-stat-label">رصيد رسائل الباقة</div>
+                        <div class="co-stat-value" style="font-size: 1.35rem;">
+                            @Model.Stats.UsedMessagesThisMonth
+                            <span class="fs-6 text-muted fw-normal">/ @Model.Stats.MonthlyMessageQuota</span>
+                        </div>
+                    </div>
+                    <div class="co-stat-icon indigo">
+                        <i class="bi bi-chat-square-text"></i>
+                    </div>
+                </div>
+                <div class="pt-2 border-top">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>المستهلك هذا الشهر</span>
+                        <span class="fw-semibold font-mono-num">@quotaPercent%</span>
+                    </div>
+                    <div class="progress" style="height: 6px; border-radius: 99px; background-color: #E2E8F0;">
+                        <div class="progress-bar" role="progressbar"
+                             style="width: @(quotaPercent)%; background-color: var(--co-primary); border-radius: 99px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Recent Orders Table with Search & Pagination -->
+<div class="co-card">
+    <div class="co-card-header flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h5 class="co-card-title">
+                <span>@OrderUiHelper.GetFilterTitle(selected)</span>
+            </h5>
+            <span class="co-badge co-badge-slate font-mono-num">@paged.TotalCount طلب</span>
+            @if (selected.HasValue)
+            {
+                <a asp-action="Index" class="btn btn-sm btn-light border text-muted py-0 px-2" style="font-size: 0.75rem;">
+                    إلغاء الفلتر
+                </a>
+            }
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form asp-action="Index" method="get" class="co-search-bar">
+                @if (selected.HasValue)
+                {
+                    <input type="hidden" name="status" value="@selected.Value" />
+                }
+                <div class="co-search-input-wrap">
+                    <i class="bi bi-search"></i>
+                    <input type="text" name="search" value="@Model.SearchQuery" id="dashboardSearchInput" class="form-control form-control-sm" placeholder="بحث برقم الطلب أو العميل..." onkeyup="filterTableRows('dashboardSearchInput', 'recentOrdersTable')" />
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                {
+                    <a asp-action="Index" asp-route-status="@selected" class="btn btn-sm btn-light border text-muted" title="مسح البحث"><i class="bi bi-x-lg"></i></a>
+                }
+                <button type="submit" class="btn btn-sm btn-light border text-dark">بحث</button>
+            </form>
+
+            <a asp-action="Orders" asp-route-status="@selected" class="btn btn-sm btn-light border text-secondary d-inline-flex align-items-center gap-1">
+                <span>عرض الكل</span>
+                <i class="bi bi-arrow-left-short"></i>
+            </a>
+        </div>
+    </div>
+
+    @if (!paged.Items.Any())
+    {
+        <div class="text-center py-5 px-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 56px; height: 56px; background: #F1F5F9; color: #64748B;">
+                <i class="bi bi-inbox fs-3"></i>
+            </div>
+            <h6 class="fw-semibold text-secondary mb-0">
+                @(!string.IsNullOrWhiteSpace(Model.SearchQuery) || selected.HasValue ? "لا توجد أوردرات مطابقة للفلتر المحدد" : "لا توجد أوردرات مستلمة حتى الآن")
+            </h6>
+        </div>
+    }
+    else
+    {
+        <partial name="_OrdersTablePartial" model='new OrdersTableViewModel { Items = paged.Items, TableId = "recentOrdersTable", ShowStoreSyncColumn = false }' />
+        <partial name="_PaginationPartial" model='PaginationViewModel.FromPagedResult(paged, "Index", "طلب", selected, Model.SearchQuery)' />
+    }
+</div>

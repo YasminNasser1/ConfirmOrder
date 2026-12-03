@@ -1,0 +1,378 @@
+@model IntegrationsViewModel
+@{
+    ViewData["Title"] = "ربط المتجر والواتساب";
+    var paged = Model.Integrations;
+}
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">إعدادات الربط وبوابة الواتساب</h4>
+        <p class="text-muted small mb-0">اربط رقم الواتساب الخاص بمتجرك عبر الـ QR Code، وانسخ رابط الـ Webhook لمنصة متجرك.</p>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2" onclick="openQrModal()">
+        <i class="bi bi-qr-code-scan"></i>
+        <span>ربط / تغيير رقم الواتساب (QR Code)</span>
+    </button>
+</div>
+
+<!-- Add New Store Integration -->
+<div class="co-card mb-4">
+    <div class="co-card-header">
+        <h6 class="co-card-title">
+            <i class="bi bi-shop text-secondary"></i>
+            <span>إضافة ربط متجر جديد</span>
+        </h6>
+    </div>
+    <div class="co-card-body">
+        <form asp-action="CreateIntegration" method="post" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">منصة المتجر</label>
+                <select name="PlatformType" class="form-select" asp-items="Html.GetEnumSelectList<PlatformType>()"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">رابط المتجر (Store URL)</label>
+                <input name="StoreUrl" class="form-control font-mono-num" dir="ltr" placeholder="https://mystore.com" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Store API Key (اختياري)</label>
+                <input name="StoreApiAccessToken" class="form-control font-mono-num" dir="ltr" placeholder="مفتاح EasyOrder API" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">رابط مزامنة (اختياري)</label>
+                <input name="StoreSyncWebhookUrl" class="form-control font-mono-num" dir="ltr" placeholder="https://..." />
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>إضافة المتجر</span>
+                </button>
+            </div>
+
+            <div class="col-12 pt-1">
+                <a class="small text-decoration-none text-secondary d-inline-flex align-items-center gap-1 fw-semibold" data-bs-toggle="collapse" href="#advancedMetaFields" role="button">
+                    <i class="bi bi-sliders"></i>
+                    <span>إعدادات متقدمة: استخدام Meta Cloud API الرسمي بدلاً من الـ QR Code (اختياري)</span>
+                </a>
+                <div class="collapse mt-3" id="advancedMetaFields">
+                    <div class="row g-3 p-3 rounded-3 border" style="background-color: #F8FAFC;">
+                        <div class="col-md-5">
+                            <label class="form-label small">WhatsApp PhoneNumberId (Meta Cloud API فقط)</label>
+                            <input name="WhatsAppPhoneNumberId" class="form-control form-control-sm font-mono-num" dir="ltr" placeholder="اتركه فارغاً لاستخدام الـ QR Code" />
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small">WhatsApp Access Token (Meta Cloud API فقط)</label>
+                            <input name="WhatsAppAccessToken" class="form-control form-control-sm font-mono-num" dir="ltr" placeholder="اتركه فارغاً للاحتفاظ بـ QR Code" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Connected Stores Table with Search & Pagination -->
+<div class="co-card">
+    <div class="co-card-header flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="co-card-title">
+                <i class="bi bi-diagram-3 text-secondary"></i>
+                <span>المتاجر المربوطة ومفاتيح الـ Webhook</span>
+            </h6>
+            <span class="co-badge co-badge-slate font-mono-num">@paged.TotalCount متجر</span>
+        </div>
+
+        <form asp-action="Integrations" method="get" class="co-search-bar">
+            <div class="co-search-input-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" value="@Model.SearchQuery" id="integrationsSearchBox" class="form-control form-control-sm" placeholder="بحث برابط المتجر أو المفتاح..." onkeyup="filterTableRows('integrationsSearchBox', 'integrationsTable')" />
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <a asp-action="Integrations" class="btn btn-sm btn-light border text-muted" title="مسح البحث"><i class="bi bi-x-lg"></i></a>
+            }
+            <button type="submit" class="btn btn-sm btn-light border text-dark">بحث</button>
+        </form>
+    </div>
+
+    @if (!paged.Items.Any())
+    {
+        <div class="text-center py-5 px-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 56px; height: 56px; background: #F1F5F9; color: #64748B;">
+                <i class="bi bi-hdd-network fs-3"></i>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <h6 class="fw-semibold text-secondary mb-1">لا توجد متاجر مطابقة للبحث "@Model.SearchQuery"</h6>
+                <a asp-action="Integrations" class="btn btn-sm btn-light border mt-2">عرض جميع المتاجر</a>
+            }
+            else
+            {
+                <h6 class="fw-semibold text-secondary mb-1">لم يتم إضافة أي متجر بعد</h6>
+                <p class="text-muted small mb-0">أضف متجرك من النموذج أعلاه للحصول على رابط الـ Webhook ومفاتيح الربط.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table co-table align-middle mb-0" id="integrationsTable">
+                <thead>
+                    <tr>
+                        <th>المنصة والحالة</th>
+                        <th>رابط المتجر</th>
+                        <th>رابط الـ Webhook</th>
+                        <th>مفاتيح الأمان</th>
+                        <th>بوابة الإرسال</th>
+                        <th class="text-end">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in paged.Items)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="co-badge co-badge-slate">@item.PlatformType</span>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="co-badge co-badge-emerald"><span class="co-badge-dot"></span> نشط</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="co-badge co-badge-rose"><span class="co-badge-dot"></span> متوقف</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <a href="@item.StoreUrl" target="_blank" class="text-decoration-none fw-semibold font-mono-num text-dark d-inline-flex align-items-center gap-1" dir="ltr">
+                                    <span>@item.StoreUrl</span>
+                                    <i class="bi bi-box-arrow-up-right text-muted small"></i>
+                                </a>
+                            </td>
+                            <td>
+                                <div class="input-group input-group-sm" style="min-width: 260px; max-width: 340px;">
+                                    <input type="text" class="form-control bg-light font-mono-num text-secondary" value="@item.WebhookUrl" readonly dir="ltr" id="wh-@item.Id" />
+                                    <button class="btn btn-light border text-dark" type="button" onclick="copyText('wh-@item.Id', this)">
+                                        <i class="bi bi-clipboard"></i> نسخ
+                                    </button>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column gap-1" style="font-size: 0.78rem;">
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="text-muted">Key:</span>
+                                        <code class="bg-light px-2 py-0 rounded border text-secondary font-mono-num" dir="ltr">@item.ApiKey</code>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="text-muted">Secret:</span>
+                                        <code class="bg-light px-2 py-0 rounded border text-secondary font-mono-num" dir="ltr">@item.WebhookSecret</code>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(item.WhatsAppPhoneNumberId))
+                                {
+                                    <span class="co-badge co-badge-blue">
+                                        <i class="bi bi-meta"></i> Meta API (@item.WhatsAppPhoneNumberId)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="co-badge wa-row-badge co-badge-slate">
+                                        <i class="bi bi-qr-code"></i> بوابة الـ QR Code
+                                    </span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                    <button type="button" class="btn btn-sm btn-light border text-secondary" onclick="openQrModal()" title="حالة الواتساب">
+                                        <i class="bi bi-qr-code-scan text-success"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-light border text-secondary" data-bs-toggle="modal" data-bs-target="#editModal-@item.Id">
+                                        تعديل
+                                    </button>
+                                    <form asp-action="RotateKeys" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-light border text-secondary" onclick="return confirm('هل أنت متأكد من توليد مفاتيح API جديدة؟')" title="تدوير المفاتيح">
+                                            <i class="bi bi-key"></i>
+                                        </button>
+                                    </form>
+                                </div>
+
+                                <!-- Edit Integration Modal -->
+                                <div class="modal fade text-start" id="editModal-@item.Id" tabindex="-1">
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content border-0 shadow-lg rounded-4">
+                                            <form asp-action="UpdateIntegration" asp-route-id="@item.Id" method="post">
+                                                <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                                                    <h6 class="modal-title fw-bold mb-0">تعديل إعدادات المتجر (@item.PlatformType)</h6>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body p-4">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">رابط المتجر</label>
+                                                        <input name="StoreUrl" class="form-control font-mono-num" dir="ltr" value="@item.StoreUrl" required />
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Store API Key (لتحديث حالة الطلب تلقائياً في EasyOrder)</label>
+                                                        <input name="StoreApiAccessToken" class="form-control font-mono-num" dir="ltr" placeholder="@(item.HasStoreApiAccessToken ? "محفوظ مسبقاً (اتركه فارغاً للاحتفاظ به)" : "أدخل مفتاح API من إعدادات متجرك")" />
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">رابط استلام التحديثات (Store Sync Webhook URL)</label>
+                                                        <input name="StoreSyncWebhookUrl" class="form-control font-mono-num" dir="ltr" value="@item.StoreSyncWebhookUrl" />
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">WhatsApp PhoneNumberId (اختياري - لـ Meta الرسمي فقط)</label>
+                                                        <input name="WhatsAppPhoneNumberId" class="form-control font-mono-num" dir="ltr" value="@item.WhatsAppPhoneNumberId" />
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">WhatsApp Access Token (اختياري - لـ Meta الرسمي فقط)</label>
+                                                        <input name="WhatsAppAccessToken" class="form-control font-mono-num" dir="ltr" placeholder="اتركه فارغاً للاحتفاظ بالحالي" />
+                                                    </div>
+                                                    <div class="form-check form-switch mt-3">
+                                                        <input class="form-check-input" type="checkbox" name="IsActive" value="true" id="activeSwitch-@item.Id" @(item.IsActive ? "checked" : "") />
+                                                        <label class="form-check-label fw-semibold small" for="activeSwitch-@item.Id">تفعيل استقبال الأوردرات من هذا المتجر</label>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer border-top pt-3 pb-3 px-4">
+                                                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إلغاء</button>
+                                                    <button type="submit" class="btn btn-sm btn-primary">حفظ التغييرات</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="_PaginationPartial" model='PaginationViewModel.FromPagedResult(paged, "Integrations", "متجر", null, Model.SearchQuery)' />
+    }
+</div>
+
+<!-- WhatsApp QR Code Modal -->
+<div class="modal fade" id="waQrModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="co-stat-icon emerald">
+                        <i class="bi bi-whatsapp"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0">ربط رقم الواتساب (QR Code)</h6>
+                        <span class="text-muted small">امسح الكود من تطبيق واتساب على موبايلك</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4 px-4">
+                <div id="qrModalBadge" class="mb-3">
+                    <span class="co-badge co-badge-slate">جاري الاتصال ببوابة الواتساب...</span>
+                </div>
+
+                <div id="qrImageContainer" class="my-3 d-none">
+                    <div class="d-inline-block p-3 bg-white border rounded-4">
+                        <img id="qrCodeImg" src="" alt="WhatsApp QR Code" class="img-fluid" style="max-width: 230px;" />
+                    </div>
+                    <div class="text-start bg-light border rounded-3 p-3 mt-3 small text-secondary">
+                        <div class="fw-bold text-dark mb-1">خطوات الربط السريع:</div>
+                        <div>1. افتح تطبيق <strong>واتساب</strong> على موبايلك</div>
+                        <div>2. اختر <strong>الأجهزة المرتبطة (Linked Devices)</strong></div>
+                        <div>3. اضغط <strong>ربط جهاز</strong> ووجه الكاميرا نحو الكود</div>
+                    </div>
+                </div>
+
+                <div id="qrConnectedContainer" class="my-3 d-none">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 64px; height: 64px; background: var(--co-emerald-soft); color: var(--co-emerald);">
+                        <i class="bi bi-check-circle-fill fs-2"></i>
+                    </div>
+                    <h6 class="fw-bold text-dark">الواتساب متصل وجاهز للإرسال</h6>
+                    <p class="text-secondary small mb-3">الرقم المربوط حالياً: <strong dir="ltr" class="font-mono-num text-dark" id="connectedPhoneText"></strong></p>
+                    <button type="button" class="btn btn-light border text-danger btn-sm d-inline-flex align-items-center gap-1" onclick="logoutWhatsAppQr()">
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span>فصل الرقم الحالي وربط رقم جديد</span>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer border-top pt-3 pb-3 px-4 justify-content-between">
+                <button type="button" class="btn btn-sm btn-light border text-secondary" onclick="logoutWhatsAppQr()">
+                    <i class="bi bi-qr-code"></i> توليد QR جديد
+                </button>
+                <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let qrPollTimer = null;
+
+        function openQrModal() {
+            const modalEl = document.getElementById('waQrModal');
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+            refreshQrStatus();
+            if (qrPollTimer) clearInterval(qrPollTimer);
+            qrPollTimer = setInterval(refreshQrStatus, 3000);
+
+            modalEl.addEventListener('hidden.bs.modal', () => {
+                if (qrPollTimer) clearInterval(qrPollTimer);
+            }, { once: true });
+        }
+
+        async function refreshQrStatus() {
+            const modalBadge = document.getElementById('qrModalBadge');
+            const qrImgContainer = document.getElementById('qrImageContainer');
+            const qrCodeImg = document.getElementById('qrCodeImg');
+            const qrConnectedContainer = document.getElementById('qrConnectedContainer');
+            const connectedPhoneText = document.getElementById('connectedPhoneText');
+
+            try {
+                const res = await fetch('/Dashboard/WhatsAppQrStatus');
+                if (!res.ok) throw new Error('Gateway offline');
+                const data = await res.json();
+
+                if (data.state === 'connected') {
+                    const phoneDisplay = '+' + (data.connectedPhone || '');
+                    if (modalBadge) modalBadge.innerHTML = `<span class="co-badge co-badge-emerald"><span class="co-badge-dot"></span> متصل بنجاح (${phoneDisplay})</span>`;
+                    if (connectedPhoneText) connectedPhoneText.textContent = phoneDisplay;
+                    qrImgContainer.classList.add('d-none');
+                    qrConnectedContainer.classList.remove('d-none');
+                    document.querySelectorAll('.wa-row-badge').forEach(b => {
+                        b.className = 'co-badge wa-row-badge co-badge-emerald';
+                        b.innerHTML = `<i class="bi bi-check2"></i> متصل (<span dir="ltr" class="font-mono-num">${phoneDisplay}</span>)`;
+                    });
+                } else if (data.state === 'waiting_for_qr' && data.qrDataUrl) {
+                    if (modalBadge) modalBadge.innerHTML = `<span class="co-badge co-badge-amber"><i class="bi bi-qr-code-scan"></i> امسح الـ QR Code من واتساب موبايلك</span>`;
+                    qrCodeImg.src = data.qrDataUrl;
+                    qrImgContainer.classList.remove('d-none');
+                    qrConnectedContainer.classList.add('d-none');
+                } else {
+                    if (modalBadge) modalBadge.innerHTML = `<span class="co-badge co-badge-blue">جاري تجهيز الـ QR Code (${data.state})...</span>`;
+                    qrImgContainer.classList.add('d-none');
+                    qrConnectedContainer.classList.add('d-none');
+                }
+            } catch {
+                if (modalBadge) modalBadge.innerHTML = `<span class="co-badge co-badge-rose">تعذر الاتصال ببوابة الـ QR على بورت 3005</span>`;
+            }
+        }
+
+        async function logoutWhatsAppQr() {
+            if (!confirm('هل تريد فصل الرقم الحالي وتوليد QR Code جديد لربط رقم آخر؟')) return;
+            try {
+                document.getElementById('qrModalBadge').innerHTML = `<span class="co-badge co-badge-slate">جاري فصل الرقم وتوليد QR Code جديد...</span>`;
+                document.getElementById('qrConnectedContainer').classList.add('d-none');
+                document.getElementById('qrImageContainer').classList.add('d-none');
+                await fetch('/Dashboard/WhatsAppQrLogout', { method: 'POST' });
+                setTimeout(refreshQrStatus, 1500);
+            } catch { }
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshQrStatus);
+    </script>
+}
