@@ -17,7 +17,8 @@ public record UpdateIntegrationRequest(
     string? StoreApiAccessToken,
     [MaxLength(100)] string? WhatsAppPhoneNumberId,
     string? WhatsAppAccessToken,
-    bool IsActive);
+    bool IsActive,
+    [MaxLength(256)] string? WebhookSecret = null);
 
 public record EmbeddedSignupCallbackRequest(
     [Required] Guid IntegrationId,

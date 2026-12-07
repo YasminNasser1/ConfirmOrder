@@ -27,6 +27,7 @@ public class DashboardController : Controller
     private readonly IVoiceFallbackService _voiceFallbackService;
     private readonly ITenantProvider _tenantProvider;
     private readonly WhatsAppOptions _whatsAppOptions;
+    private readonly FeatureFlagsOptions _featureFlags;
 
     public DashboardController(
         IOrderQueryService orderQueryService,
@@ -36,7 +37,8 @@ public class DashboardController : Controller
         IWhatsAppGatewayClient whatsAppGatewayClient,
         IVoiceFallbackService voiceFallbackService,
         ITenantProvider tenantProvider,
-        IOptions<WhatsAppOptions> whatsAppOptions)
+        IOptions<WhatsAppOptions> whatsAppOptions,
+        IOptions<FeatureFlagsOptions> featureFlags)
     {
         _orderQueryService = orderQueryService;
         _integrationService = integrationService;
@@ -46,6 +48,7 @@ public class DashboardController : Controller
         _voiceFallbackService = voiceFallbackService;
         _tenantProvider = tenantProvider;
         _whatsAppOptions = whatsAppOptions.Value;
+        _featureFlags = featureFlags.Value;
     }
 
     public async Task<IActionResult> Index([FromQuery] OrderQueryParameters filter, CancellationToken cancellationToken = default)
@@ -149,6 +152,9 @@ public class DashboardController : Controller
     [HttpPost]
     public async Task<IActionResult> SimulateNewOrder(SimulateOrderRequest request, CancellationToken cancellationToken)
     {
+        if (!_featureFlags.EnableSimulationTools)
+            return NotFound();
+
         var result = await _orderIngestionService.SimulateOrderForCurrentTenantAsync(request, cancellationToken);
 
         if (!result.IsSuccess)
@@ -164,6 +170,9 @@ public class DashboardController : Controller
     [HttpPost]
     public async Task<IActionResult> SimulateCustomerAction(SimulateCustomerActionRequest request, CancellationToken cancellationToken)
     {
+        if (!_featureFlags.EnableSimulationTools)
+            return NotFound();
+
         if (_tenantProvider.CurrentTenantId is not Guid tenantId)
             return RedirectToAction(nameof(Orders));
 
@@ -183,6 +192,9 @@ public class DashboardController : Controller
     [HttpPost]
     public async Task<IActionResult> TriggerAiVoiceCall(TriggerVoiceFallbackRequest request, CancellationToken cancellationToken)
     {
+        if (!_featureFlags.EnableVoiceFallback)
+            return NotFound();
+
         var result = await _voiceFallbackService.ExecuteVoiceFallbackAsync(request, cancellationToken);
         if (!result.IsSuccess)
         {
@@ -201,6 +213,9 @@ public class DashboardController : Controller
     [HttpGet]
     public async Task<IActionResult> WhatsAppQrStatus(CancellationToken cancellationToken)
     {
+        if (_tenantProvider.CurrentTenantId is null)
+            return Unauthorized(new { state = "unauthorized", error = "Tenant context is missing." });
+
         var result = await _whatsAppGatewayClient.GetSessionStatusJsonAsync(cancellationToken);
         return result.IsSuccess
             ? Content(result.Value!, "application/json")
@@ -210,6 +225,9 @@ public class DashboardController : Controller
     [HttpPost]
     public async Task<IActionResult> WhatsAppQrLogout(CancellationToken cancellationToken)
     {
+        if (_tenantProvider.CurrentTenantId is null)
+            return Unauthorized(new { error = "Tenant context is missing." });
+
         var result = await _whatsAppGatewayClient.LogoutSessionJsonAsync(cancellationToken);
         return result.IsSuccess
             ? Content(result.Value!, "application/json")

@@ -26,6 +26,9 @@ public static class DependencyInjection
 
         services.Configure<WhatsAppOptions>(configuration.GetSection(WhatsAppOptions.SectionName));
         services.Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.SectionName));
+        services.Configure<FeatureFlagsOptions>(configuration.GetSection(FeatureFlagsOptions.SectionName));
+
+        var featureFlags = configuration.GetSection(FeatureFlagsOptions.SectionName).Get<FeatureFlagsOptions>() ?? new FeatureFlagsOptions();
 
         // Security & Auth (SRP)
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
@@ -49,7 +52,10 @@ public static class DependencyInjection
         // Feature 3: AI Voice Call Fallback ("مفيش طلب يضيع - #ivr-fallback")
         services.AddScoped<IAiVoiceCallProvider, SmartAiVoiceCallProvider>();
         services.AddScoped<IVoiceFallbackService, VoiceFallbackService>();
-        services.AddHostedService<UnreadOrdersVoiceFallbackWorker>();
+        if (featureFlags.EnableVoiceFallback)
+        {
+            services.AddHostedService<UnreadOrdersVoiceFallbackWorker>();
+        }
 
         // Store Sync Strategies (OCP)
         services.AddHttpClient<EasyOrderStoreSyncStrategy>();

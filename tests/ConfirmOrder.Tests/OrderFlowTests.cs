@@ -1,11 +1,17 @@
 using System.Security.Cryptography;
 using System.Text;
+using ConfirmOrder.BLL;
+using ConfirmOrder.BLL.Features.VoiceFallback;
 using ConfirmOrder.BLL.Helpers;
 using ConfirmOrder.BLL.Templates;
 using ConfirmOrder.BLL.Webhooks.Parsers;
 using ConfirmOrder.DAL.Entities;
 using ConfirmOrder.Shared.Constants;
 using ConfirmOrder.Shared.Enums;
+using ConfirmOrder.Shared.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ConfirmOrder.Tests;
 
@@ -216,5 +222,43 @@ public class OrderFlowTests
         Assert.Equal(PaymentMethodType.ApplePay, order.PaidWithMethod);
         Assert.NotNull(order.PaidAt);
         Assert.Contains("Apple Pay", paymentHistory.Note);
+    }
+
+    [Fact]
+    public void FeatureFlags_DefaultRelease1Config_ShouldDisableRelease2FeaturesAndVoiceWorker()
+    {
+        var defaults = new FeatureFlagsOptions();
+        Assert.False(defaults.EnableBundles);
+        Assert.False(defaults.EnablePrepaidCheckout);
+        Assert.False(defaults.EnableVoiceFallback);
+        Assert.False(defaults.EnableSimulationTools);
+
+        // When EnableVoiceFallback = false, background worker must NOT be registered
+        var disabledConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["FeatureFlags:EnableVoiceFallback"] = "false"
+            })
+            .Build();
+
+        var disabledServices = new ServiceCollection();
+        disabledServices.AddBusinessLogicLayer(disabledConfig);
+        Assert.DoesNotContain(disabledServices, d =>
+            d.ServiceType == typeof(IHostedService) &&
+            d.ImplementationType == typeof(UnreadOrdersVoiceFallbackWorker));
+
+        // When EnableVoiceFallback = true, background worker IS registered
+        var enabledConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["FeatureFlags:EnableVoiceFallback"] = "true"
+            })
+            .Build();
+
+        var enabledServices = new ServiceCollection();
+        enabledServices.AddBusinessLogicLayer(enabledConfig);
+        Assert.Contains(enabledServices, d =>
+            d.ServiceType == typeof(IHostedService) &&
+            d.ImplementationType == typeof(UnreadOrdersVoiceFallbackWorker));
     }
 }

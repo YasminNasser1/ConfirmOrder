@@ -1,4 +1,6 @@
-﻿@{
+﻿@inject IOptions<FeatureFlagsOptions> FeatureFlagsOptions
+@{
+    var features = FeatureFlagsOptions.Value;
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
@@ -49,13 +51,16 @@
                         <span>إدارة الأوردرات</span>
                     </a>
 
-                    <div class="co-nav-section-label mt-4">الباقات والإعدادات</div>
+                    <div class="co-nav-section-label mt-4">@(features.EnableBundles ? "الباقات والإعدادات" : "الإعدادات")</div>
 
-                    <a class="co-nav-link @(currentController == "Bundles" ? "active" : "")"
-                       asp-controller="Bundles" asp-action="Index">
-                        <i class="bi bi-box2-heart-fill"></i>
-                        <span>الباقات والأتمتة (Bundles)</span>
-                    </a>
+                    @if (features.EnableBundles)
+                    {
+                        <a class="co-nav-link @(currentController == "Bundles" ? "active" : "")"
+                           asp-controller="Bundles" asp-action="Index">
+                            <i class="bi bi-box2-heart-fill"></i>
+                            <span>الباقات والأتمتة (Bundles)</span>
+                        </a>
+                    }
 
                     <a class="co-nav-link @(currentController == "Dashboard" && currentAction == "Integrations" ? "active" : "")"
                        asp-controller="Dashboard" asp-action="Integrations">
@@ -95,10 +100,13 @@
                     </div>
 
                     <div class="d-flex align-items-center gap-2">
-                        <a asp-controller="Bundles" asp-action="Index" class="btn btn-sm btn-light border d-none d-sm-inline-flex align-items-center gap-2 text-secondary">
-                            <i class="bi bi-layers text-primary"></i>
-                            <span>الباقات</span>
-                        </a>
+                        @if (features.EnableBundles)
+                        {
+                            <a asp-controller="Bundles" asp-action="Index" class="btn btn-sm btn-light border d-none d-sm-inline-flex align-items-center gap-2 text-secondary">
+                                <i class="bi bi-layers text-primary"></i>
+                                <span>الباقات</span>
+                            </a>
+                        }
                         <a asp-controller="Dashboard" asp-action="Integrations" class="btn btn-sm btn-light border d-none d-sm-inline-flex align-items-center gap-2 text-secondary">
                             <i class="bi bi-whatsapp text-success"></i>
                             <span>ربط الواتساب</span>

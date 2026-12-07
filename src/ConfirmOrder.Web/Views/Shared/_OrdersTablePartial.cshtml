@@ -1,4 +1,8 @@
 @model OrdersTableViewModel
+@inject IOptions<FeatureFlagsOptions> FeatureFlagsOptions
+@{
+    var features = FeatureFlagsOptions.Value;
+}
 
 <div class="table-responsive">
     <table class="table co-table" id="@Model.TableId">
@@ -8,7 +12,7 @@
                 <th>العميل</th>
                 <th>رقم الواتساب</th>
                 <th>المنصة</th>
-                <th>الإجمالي والدفع</th>
+                <th>@(features.EnablePrepaidCheckout ? "الإجمالي والدفع" : "الإجمالي")</th>
                 <th>حالة الطلب</th>
                 <th>ملاحظات / سبب الإلغاء</th>
                 @if (Model.ShowStoreSyncColumn)
@@ -51,7 +55,7 @@
                             <span class="fw-bold text-dark font-mono-num">@order.TotalAmount.ToString("N2")</span>
                             <span class="text-muted small">@order.Currency</span>
                         </div>
-                        @if (order.PaymentStatus != OrderPaymentStatus.CashOnDelivery)
+                        @if (features.EnablePrepaidCheckout && order.PaymentStatus != OrderPaymentStatus.CashOnDelivery)
                         {
                             <div class="mt-1">
                                 <span class="co-badge @paymentInfo.BadgeClass" style="font-size: 0.68rem; padding: 0.15rem 0.5rem;">
@@ -66,7 +70,7 @@
                             <i class="bi @statusInfo.IconClass"></i>
                             <span>@statusInfo.Label</span>
                         </span>
-                        @if (order.VoiceCallStatus is VoiceCallStatus.ConfirmedByVoice or VoiceCallStatus.CancelledByVoice)
+                        @if (features.EnableVoiceFallback && order.VoiceCallStatus is VoiceCallStatus.ConfirmedByVoice or VoiceCallStatus.CancelledByVoice)
                         {
                             <span class="co-badge co-badge-blue ms-1" style="font-size: 0.68rem;">
                                 <i class="bi bi-robot"></i> AI

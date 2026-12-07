@@ -70,15 +70,18 @@ public class BundleService : IBundleService
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ConfirmOrder.Shared.Options.FeatureFlagsOptions _featureFlags;
     private readonly ILogger<BundleService> _logger;
 
     public BundleService(
         IUnitOfWork unitOfWork,
         ITenantProvider tenantProvider,
+        Microsoft.Extensions.Options.IOptions<ConfirmOrder.Shared.Options.FeatureFlagsOptions> featureFlags,
         ILogger<BundleService> logger)
     {
         _unitOfWork = unitOfWork;
         _tenantProvider = tenantProvider;
+        _featureFlags = featureFlags.Value;
         _logger = logger;
     }
 
@@ -98,6 +101,8 @@ public class BundleService : IBundleService
         SubscribeBundleRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnableBundles)
+            return Result<TenantBundleSettingsDto>.Failure("ميزة الباقات غير مفعلة حالياً.", ErrorCodes.FeatureDisabled);
         var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.IsSuccess)
             return Result<TenantBundleSettingsDto>.Failure(tenantResult.Error!, tenantResult.ErrorCode);
@@ -128,6 +133,8 @@ public class BundleService : IBundleService
         UpdateBundleAutomationSettingsRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnableBundles)
+            return Result<TenantBundleSettingsDto>.Failure("إعدادات الباقات غير مفعلة حالياً.", ErrorCodes.FeatureDisabled);
         var tenantResult = await GetCurrentTenantAsync(cancellationToken);
         if (!tenantResult.IsSuccess)
             return Result<TenantBundleSettingsDto>.Failure(tenantResult.Error!, tenantResult.ErrorCode);

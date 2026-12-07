@@ -38,13 +38,17 @@ public class TenantIntegration : BaseEntity, ITenantEntity
         string? storeApiAccessToken,
         string? whatsAppPhoneNumberId,
         string? whatsAppAccessToken,
-        bool isActive)
+        bool isActive,
+        string? webhookSecret = null)
     {
         StoreUrl = NormalizeUrl(storeUrl);
         StoreSyncWebhookUrl = storeSyncWebhookUrl?.Trim();
 
         if (!string.IsNullOrWhiteSpace(storeApiAccessToken))
             StoreApiAccessToken = storeApiAccessToken.Trim();
+
+        if (!string.IsNullOrWhiteSpace(webhookSecret))
+            WebhookSecret = webhookSecret.Trim();
 
         WhatsAppPhoneNumberId = whatsAppPhoneNumberId?.Trim();
 

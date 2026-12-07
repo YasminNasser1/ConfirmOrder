@@ -9,9 +9,11 @@ using ConfirmOrder.Shared.Constants;
 using ConfirmOrder.Shared.DTOs.Orders;
 using ConfirmOrder.Shared.Enums;
 using ConfirmOrder.Shared.Features.PrepaidCheckout;
+using ConfirmOrder.Shared.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ConfirmOrder.BLL.Features.PrepaidCheckout;
 
@@ -24,6 +26,7 @@ public class PrepaidOfferService : IPrepaidOfferService
     private readonly IWhatsAppProvider _whatsAppProvider;
     private readonly IStoreSyncService _storeSyncService;
     private readonly string _webBaseUrl;
+    private readonly FeatureFlagsOptions _featureFlags;
     private readonly ILogger<PrepaidOfferService> _logger;
 
     public PrepaidOfferService(
@@ -32,6 +35,7 @@ public class PrepaidOfferService : IPrepaidOfferService
         IWhatsAppProvider whatsAppProvider,
         IStoreSyncService storeSyncService,
         IConfiguration configuration,
+        IOptions<FeatureFlagsOptions> featureFlags,
         ILogger<PrepaidOfferService> logger)
     {
         _unitOfWork = unitOfWork;
@@ -39,6 +43,7 @@ public class PrepaidOfferService : IPrepaidOfferService
         _whatsAppProvider = whatsAppProvider;
         _storeSyncService = storeSyncService;
         _webBaseUrl = configuration["WebDashboardUrl"] ?? DefaultWebBaseUrl;
+        _featureFlags = featureFlags.Value;
         _logger = logger;
     }
 
@@ -46,6 +51,8 @@ public class PrepaidOfferService : IPrepaidOfferService
         Order order,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnablePrepaidCheckout)
+            return Result.Success();
         // Strict Feature Gate: Only send if tenant's bundle includes Prepaid Upsell and it is enabled
         if (!order.Tenant.ShouldSendPrepaidUpsell())
         {
@@ -118,6 +125,8 @@ public class PrepaidOfferService : IPrepaidOfferService
         Guid orderId,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnablePrepaidCheckout)
+            return Result<PrepaidCheckoutOrderDto>.Failure("ميزة الدفع المسبق غير مفعلة حالياً.", ErrorCodes.FeatureDisabled);
         var order = await _unitOfWork.Orders.Query()
             .IgnoreQueryFilters()
             .Include(o => o.Tenant)
@@ -155,6 +164,8 @@ public class PrepaidOfferService : IPrepaidOfferService
         ProcessPrepaidPaymentRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnablePrepaidCheckout)
+            return Result<PrepaidPaymentResultDto>.Failure("ميزة الدفع المسبق غير مفعلة حالياً.", ErrorCodes.FeatureDisabled);
         var order = await _unitOfWork.Orders.Query()
             .IgnoreQueryFilters()
             .Include(o => o.Tenant)

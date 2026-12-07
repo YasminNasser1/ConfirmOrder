@@ -129,7 +129,8 @@ public class IntegrationService : IIntegrationService
             request.StoreApiAccessToken,
             request.WhatsAppPhoneNumberId,
             request.WhatsAppAccessToken,
-            request.IsActive);
+            request.IsActive,
+            request.WebhookSecret);
 
         _unitOfWork.TenantIntegrations.Update(integration);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

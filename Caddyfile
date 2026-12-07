@@ -1,0 +1,7 @@
+{$WEB_DOMAIN:yourdomain.com} {
+	reverse_proxy web:8080
+}
+
+{$API_DOMAIN:api.yourdomain.com} {
+	reverse_proxy api:8080
+}

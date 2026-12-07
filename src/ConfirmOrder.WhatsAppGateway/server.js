@@ -26,6 +26,17 @@ const API_INBOUND_URL = process.env.CONFIRMORDER_INBOUND_URL || 'http://localhos
 const BASE_AUTH_DIR = path.join(__dirname, 'auth_info');
 const LID_MAP_FILE = path.join(BASE_AUTH_DIR, 'lid-map.json');
 const POLLS_FILE = path.join(BASE_AUTH_DIR, 'polls.json');
+const GATEWAY_LOG_FILE = path.join(__dirname, 'gateway.log');
+
+function writeLog(level, message) {
+  const line = `[${new Date().toISOString()}] [${level}] ${message}`;
+  if (level === 'ERROR') console.error(line);
+  else if (level === 'WARN') console.warn(line);
+  else console.log(line);
+  try {
+    fs.appendFileSync(GATEWAY_LOG_FILE, line + '\n');
+  } catch { }
+}
 
 const ConnectionState = Object.freeze({
   INITIALIZING: 'initializing',
@@ -35,11 +46,11 @@ const ConnectionState = Object.freeze({
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[Gateway] Unhandled Rejection:', reason?.message || reason);
+  writeLog('ERROR', `[Gateway] Unhandled Rejection: ${reason?.stack || reason?.message || reason}`);
 });
 
 process.on('uncaughtException', (err) => {
-  console.error('[Gateway] Uncaught Exception:', err?.message || err);
+  writeLog('ERROR', `[Gateway] Uncaught Exception: ${err?.stack || err?.message || err}`);
 });
 
 const app = express();
@@ -228,23 +239,25 @@ async function forwardInboundToApi(payload) {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        console.log(`[Gateway] Forwarded inbound reply from ${payload.customerPhone} ("${payload.textBody || payload.buttonId}") to ${url} -> HTTP ${res.status}`);
+        writeLog('INFO', `[Gateway] Forwarded inbound reply from ${payload.customerPhone} ("${payload.textBody || payload.buttonId}") to ${url} -> HTTP ${res.status}`);
         return;
       }
-    } catch {
-      // Try next URL
+      writeLog('WARN', `[Gateway] Inbound forward to ${url} returned HTTP ${res.status}`);
+    } catch (err) {
+      writeLog('WARN', `[Gateway] Inbound forward to ${url} failed: ${err?.message || err}`);
     }
   }
-  console.error('[Gateway] Could not forward inbound message to any active endpoint.');
+  writeLog('ERROR', '[Gateway] Could not forward inbound message to any active endpoint.');
 }
 
 async function getOrCreateSession(tenantId = DEFAULT_TENANT_ID) {
   const key = normalizeTenantId(tenantId);
   if (sessions.has(key)) {
     const existing = sessions.get(key);
-    if (existing.connectionState !== ConnectionState.DISCONNECTED) {
-      return existing;
+    if (existing.connectionState === ConnectionState.DISCONNECTED && !existing.reconnectTimer && !existing.isStarting) {
+      await startTenantWhatsApp(existing);
     }
+    return existing;
   }
 
   const session = {
@@ -253,7 +266,8 @@ async function getOrCreateSession(tenantId = DEFAULT_TENANT_ID) {
     connectionState: ConnectionState.INITIALIZING,
     latestQrDataUrl: null,
     connectedPhone: null,
-    reconnectTimer: null
+    reconnectTimer: null,
+    isStarting: false
   };
   sessions.set(key, session);
 
@@ -262,58 +276,77 @@ async function getOrCreateSession(tenantId = DEFAULT_TENANT_ID) {
 }
 
 async function startTenantWhatsApp(session) {
-  const authDir = getTenantAuthDir(session.tenantId);
-  fs.mkdirSync(authDir, { recursive: true });
+  if (session.isStarting) return;
+  session.isStarting = true;
 
-  const { state, saveCreds } = await useMultiFileAuthState(authDir);
-  const { version } = await fetchLatestBaileysVersion();
+  if (session.reconnectTimer) {
+    clearTimeout(session.reconnectTimer);
+    session.reconnectTimer = null;
+  }
 
-  const sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    printQRInTerminal: false,
-    browser: ['ConfirmOrder', 'Chrome', '1.0.0'],
-    syncFullHistory: false,
-    markOnlineOnConnect: true,
-    getMessage: async (key) => {
-      if (key?.id && sentMessagesStore.has(key.id)) {
-        return sentMessagesStore.get(key.id);
-      }
-      return { conversation: '' };
+  try {
+    if (session.sock) {
+      try { session.sock.end(); } catch { }
+      session.sock = null;
     }
-  });
 
-  session.sock = sock;
+    session.connectionState = ConnectionState.INITIALIZING;
+    const authDir = getTenantAuthDir(session.tenantId);
+    fs.mkdirSync(authDir, { recursive: true });
 
-  sock.ev.on('creds.update', saveCreds);
+    const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    const { version } = await fetchLatestBaileysVersion();
 
-  sock.ev.on('chats.phoneNumberShare', ({ lid, jid }) => {
-    saveLidMapping(lid, jid);
-  });
-
-  sock.ev.on('contacts.upsert', (contacts) => {
-    for (const c of contacts || []) {
-      if (c.lid && c.id && c.id.endsWith('@s.whatsapp.net')) {
-        saveLidMapping(c.lid, c.id);
+    const sock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: 'warn' }, pino.destination({ dest: GATEWAY_LOG_FILE, sync: false })),
+      printQRInTerminal: false,
+      browser: ['ConfirmOrder', 'Chrome', '1.0.0'],
+      syncFullHistory: false,
+      markOnlineOnConnect: true,
+      getMessage: async (key) => {
+        if (key?.id && sentMessagesStore.has(key.id)) {
+          return sentMessagesStore.get(key.id);
+        }
+        return { conversation: '' };
       }
-    }
-  });
+    });
 
-  sock.ev.on('contacts.update', (contacts) => {
-    for (const c of contacts || []) {
-      if (c.lid && c.id && c.id.endsWith('@s.whatsapp.net')) {
-        saveLidMapping(c.lid, c.id);
+    session.sock = sock;
+
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('chats.phoneNumberShare', ({ lid, jid }) => {
+      saveLidMapping(lid, jid);
+    });
+
+    sock.ev.on('contacts.upsert', (contacts) => {
+      for (const c of contacts || []) {
+        if (c.lid && c.id && c.id.endsWith('@s.whatsapp.net')) {
+          saveLidMapping(c.lid, c.id);
+        }
       }
-    }
-  });
+    });
 
-  sock.ev.on('connection.update', (update) => handleConnectionUpdate(session, sock, authDir, update));
-  sock.ev.on('messages.upsert', (event) => handleMessagesUpsert(session, sock, authDir, event));
-  sock.ev.on('messages.update', (updates) => handleMessagesUpdate(session, sock, updates));
+    sock.ev.on('contacts.update', (contacts) => {
+      for (const c of contacts || []) {
+        if (c.lid && c.id && c.id.endsWith('@s.whatsapp.net')) {
+          saveLidMapping(c.lid, c.id);
+        }
+      }
+    });
+
+    sock.ev.on('connection.update', (update) => handleConnectionUpdate(session, sock, authDir, update));
+    sock.ev.on('messages.upsert', (event) => handleMessagesUpsert(session, sock, authDir, event));
+    sock.ev.on('messages.update', (updates) => handleMessagesUpdate(session, sock, updates));
+  } finally {
+    session.isStarting = false;
+  }
 }
 
 async function handleConnectionUpdate(session, sock, authDir, update) {
+  if (session.sock !== sock) return;
   const { connection, lastDisconnect, qr } = update;
 
   if (qr) {
@@ -330,7 +363,7 @@ async function handleConnectionUpdate(session, sock, authDir, update) {
     session.latestQrDataUrl = null;
     session.connectedPhone = null;
 
-    console.log(`[Gateway][Tenant: ${session.tenantId}] Connection closed (code ${statusCode}). LoggedOut: ${isLoggedOut}`);
+    writeLog('INFO', `[Gateway][Tenant: ${session.tenantId}] Connection closed (code ${statusCode}). LoggedOut: ${isLoggedOut}`);
 
     if (isLoggedOut) {
       try {
@@ -342,13 +375,13 @@ async function handleConnectionUpdate(session, sock, authDir, update) {
 
     if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
     session.reconnectTimer = setTimeout(() => {
-      startTenantWhatsApp(session).catch((e) => console.error('[Gateway] Reconnect error:', e.message));
+      startTenantWhatsApp(session).catch((e) => writeLog('ERROR', `[Gateway] Reconnect error: ${e.message}`));
     }, RECONNECT_DELAY_MS);
   } else if (connection === 'open') {
     session.connectionState = ConnectionState.CONNECTED;
     session.latestQrDataUrl = null;
     session.connectedPhone = sock.user?.id?.split(':')[0] || 'Unknown';
-    console.log(`[Gateway][Tenant: ${session.tenantId}] WhatsApp connected as +${session.connectedPhone}`);
+    writeLog('INFO', `[Gateway][Tenant: ${session.tenantId}] WhatsApp connected as +${session.connectedPhone}`);
   }
 }
 
@@ -386,7 +419,7 @@ async function processDecodedMessage(session, sock, msg) {
 
   const phone = await resolvePhoneFromMessage(msg);
   if (!phone) {
-    console.warn(`[Gateway] Could not resolve phone for inbound message from JID: ${remoteJid}`);
+    writeLog('WARN', `[Gateway] Could not resolve phone for inbound message from JID: ${remoteJid} (keys=${JSON.stringify(msg.key)})`);
     return;
   }
 
@@ -409,7 +442,7 @@ async function processDecodedMessage(session, sock, msg) {
 
   if (!textBody.trim()) return;
 
-  console.log(`[Gateway][Tenant: ${session.tenantId}] Inbound text from ${phone} (fromMe=${!!msg.key?.fromMe}): "${textBody.trim()}"`);
+  writeLog('INFO', `[Gateway][Tenant: ${session.tenantId}] Inbound text from ${phone} (fromMe=${!!msg.key?.fromMe}): "${textBody.trim()}"`);
   await forwardInboundToApi({
     tenantId: effectiveTenantId,
     customerPhone: phone,
@@ -424,13 +457,20 @@ async function handleMessagesUpsert(session, sock, authDir, { messages, type }) 
     const remoteJid = msg.key?.remoteJid || '';
     if (remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
 
+    const preview = extractTextFromNormalizedContent(normalizeMessageContent(msg.message), msg.message);
+    writeLog('INFO', `[Gateway] messages.upsert type=${type} from=${remoteJid} alt=${msg.key?.remoteJidAlt || ''} fromMe=${!!msg.key?.fromMe} hasMsg=${!!msg.message} stub=${msg.messageStubType || ''} text="${preview.slice(0, 60)}"`);
+
     if (!msg.message) {
-      console.warn(`[Gateway] Undecryptable message stub (type=${msg.messageStubType}) from ${remoteJid}. Resetting peer Signal session for retry...`);
+      writeLog('WARN', `[Gateway] Undecryptable message stub (type=${msg.messageStubType}) from ${remoteJid}. Resetting peer Signal session for retry...`);
       purgeCorruptedPeerSessionFiles(authDir, remoteJid);
       continue;
     }
 
-    await processDecodedMessage(session, sock, msg);
+    try {
+      await processDecodedMessage(session, sock, msg);
+    } catch (err) {
+      writeLog('ERROR', `[Gateway] processDecodedMessage failed: ${err?.stack || err?.message || err}`);
+    }
   }
 }
 
@@ -444,12 +484,6 @@ async function handleMessagesUpdate(session, sock, updates) {
 
 function findConnectedSession(tenantId) {
   const key = normalizeTenantId(tenantId);
-  if (sessions.has(key) && sessions.get(key).connectionState === ConnectionState.CONNECTED) {
-    return sessions.get(key);
-  }
-  if (key !== DEFAULT_TENANT_ID && sessions.has(DEFAULT_TENANT_ID) && sessions.get(DEFAULT_TENANT_ID).connectionState === ConnectionState.CONNECTED) {
-    return sessions.get(DEFAULT_TENANT_ID);
-  }
   return sessions.get(key) || null;
 }
 
@@ -587,7 +621,6 @@ function restoreExistingSessions() {
     if (!fs.existsSync(BASE_AUTH_DIR)) return;
     if (fs.existsSync(path.join(BASE_AUTH_DIR, 'creds.json'))) {
       getOrCreateSession(DEFAULT_TENANT_ID).catch(() => {});
-      return;
     }
     const entries = fs.readdirSync(BASE_AUTH_DIR, { withFileTypes: true });
     for (const entry of entries) {

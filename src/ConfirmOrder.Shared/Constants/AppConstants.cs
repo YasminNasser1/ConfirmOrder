@@ -34,6 +34,7 @@ public static class ErrorCodes
     public const string BaileysUnreachable = "BAILEYS_UNREACHABLE";
     public const string GatewayOffline = "GATEWAY_OFFLINE";
     public const string FeatureNotInBundle = "FEATURE_NOT_IN_BUNDLE";
+    public const string FeatureDisabled = "FEATURE_DISABLED";
     public const string OrderAlreadyPaid = "ORDER_ALREADY_PAID";
     public const string VoiceCallFailed = "VOICE_CALL_FAILED";
 }

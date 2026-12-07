@@ -1,6 +1,8 @@
 @model OrderDetailsDto
+@inject IOptions<FeatureFlagsOptions> FeatureFlagsOptions
 @{
     ViewData["Title"] = $"تفاصيل الطلب #{Model.OrderNumber}";
+    var features = FeatureFlagsOptions.Value;
     var currentStatusInfo = OrderUiHelper.GetStatusDisplay(Model.Status, Model.CancellationReason);
     var paymentInfo = OrderUiHelper.GetPaymentStatusDisplay(Model.PaymentStatus);
     var voiceLogs = Model.VoiceCallLogs ?? [];
@@ -17,10 +19,13 @@
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <h4 class="fw-bold mb-0 font-mono-num" style="font-size: 1.25rem;">الطلب #@Model.OrderNumber</h4>
                 <span class="co-badge co-badge-slate">@Model.PlatformType</span>
-                <span class="co-badge @paymentInfo.BadgeClass">
-                    <i class="bi @paymentInfo.IconClass"></i>
-                    @paymentInfo.Label
-                </span>
+                @if (features.EnablePrepaidCheckout)
+                {
+                    <span class="co-badge @paymentInfo.BadgeClass">
+                        <i class="bi @paymentInfo.IconClass"></i>
+                        @paymentInfo.Label
+                    </span>
+                }
             </div>
             <div class="text-muted small mt-1">
                 تاريخ الإنشاء: <span class="font-mono-num">@Model.CreatedAt.ToString("yyyy/MM/dd - hh:mm tt")</span>
@@ -29,10 +34,13 @@
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-wrap">
-        <a asp-controller="Checkout" asp-action="Pay" asp-route-id="@Model.Id" target="_blank" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-            <i class="bi bi-credit-card-2-front text-primary"></i>
-            <span>صفحة الدفع السريع (Pay Now)</span>
-        </a>
+        @if (features.EnablePrepaidCheckout)
+        {
+            <a asp-controller="Checkout" asp-action="Pay" asp-route-id="@Model.Id" target="_blank" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                <i class="bi bi-credit-card-2-front text-primary"></i>
+                <span>صفحة الدفع السريع (Pay Now)</span>
+            </a>
+        }
 
         @if (Model.IsSyncedToStore)
         {
@@ -58,7 +66,7 @@
         <div class="text-secondary small">@currentStatusInfo.HeroDescription</div>
     </div>
     <div class="d-flex align-items-center gap-2">
-        @if (Model.VoiceCallStatus is VoiceCallStatus.ConfirmedByVoice or VoiceCallStatus.CancelledByVoice)
+        @if (features.EnableVoiceFallback && Model.VoiceCallStatus is VoiceCallStatus.ConfirmedByVoice or VoiceCallStatus.CancelledByVoice)
         {
             <span class="co-badge co-badge-blue">
                 <i class="bi bi-robot"></i>
@@ -80,7 +88,7 @@
             <div class="co-card-header">
                 <h6 class="co-card-title">
                     <i class="bi bi-person text-secondary"></i>
-                    <span>بيانات العميل والدفع</span>
+                    <span>@(features.EnablePrepaidCheckout ? "بيانات العميل والدفع" : "بيانات العميل والطلب")</span>
                 </h6>
             </div>
             <div class="co-card-body">
@@ -98,22 +106,25 @@
                 </div>
 
                 <div class="row g-3">
-                    <div class="col-6">
+                    <div class="@(features.EnablePrepaidCheckout ? "col-6" : "col-12")">
                         <div class="text-muted small">إجمالي المبلغ</div>
                         <div class="fw-bold fs-5 text-dark font-mono-num mt-1">@Model.TotalAmount.ToString("N2") <span class="small fw-normal text-muted">@Model.Currency</span></div>
                     </div>
-                    <div class="col-6">
-                        <div class="text-muted small">طريقة / حالة الدفع</div>
-                        <div class="mt-2">
-                            <span class="co-badge @paymentInfo.BadgeClass">
-                                <i class="bi @paymentInfo.IconClass"></i>
-                                <span>@paymentInfo.Label</span>
-                            </span>
+                    @if (features.EnablePrepaidCheckout)
+                    {
+                        <div class="col-6">
+                            <div class="text-muted small">طريقة / حالة الدفع</div>
+                            <div class="mt-2">
+                                <span class="co-badge @paymentInfo.BadgeClass">
+                                    <i class="bi @paymentInfo.IconClass"></i>
+                                    <span>@paymentInfo.Label</span>
+                                </span>
+                            </div>
                         </div>
-                    </div>
+                    }
                 </div>
 
-                @if (Model.PaymentStatus == OrderPaymentStatus.PaidOnline)
+                @if (features.EnablePrepaidCheckout && Model.PaymentStatus == OrderPaymentStatus.PaidOnline)
                 {
                     <div class="mt-4 p-3 rounded-3" style="background-color: var(--co-emerald-soft); border: 1px solid var(--co-emerald-border);">
                         <div class="d-flex align-items-center justify-content-between mb-1">
@@ -124,7 +135,7 @@
                         <div class="small text-secondary mt-1">وسيلة الدفع: <strong>@Model.PaidWithMethod</strong> | رقم العملية: <span class="font-mono-num">@Model.PaymentTransactionId</span></div>
                     </div>
                 }
-                else if (Model.PaymentStatus == OrderPaymentStatus.PrepaidOfferSent)
+                else if (features.EnablePrepaidCheckout && Model.PaymentStatus == OrderPaymentStatus.PrepaidOfferSent)
                 {
                     <div class="mt-4 p-3 rounded-3" style="background-color: var(--co-blue-soft); border: 1px solid var(--co-blue-border);">
                         <div class="d-flex align-items-center justify-content-between mb-1">
@@ -209,92 +220,103 @@
     </div>
 </div>
 
-<!-- Compact & Clean Testing / Simulation Toolbar -->
-<div class="co-card mb-4">
-    <div class="co-card-header">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-sliders text-secondary"></i>
-            <h6 class="co-card-title">أدوات المحاكاة والاختبار السريع</h6>
-            <span class="text-muted small d-none d-md-inline">— لتجربة رد العميل على الواتساب أو تجربة مكالمة الـ AI الصوتية</span>
-        </div>
-    </div>
-    <div class="co-card-body py-3">
-        <div class="row g-3 align-items-center">
-            <!-- WhatsApp Reply Simulation -->
-            <div class="col-xl-7">
-                <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <span class="text-muted small fw-semibold me-1">محاكاة رد واتساب:</span>
-
-                    <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                        <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.ConfirmOrder" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-check-circle-fill text-success"></i>
-                            <span>تأكيد الطلب</span>
-                        </button>
-                    </form>
-
-                    <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                        <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.CancelOrder" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-x-circle-fill text-danger"></i>
-                            <span>إلغاء الطلب</span>
-                        </button>
-                    </form>
-
-                    <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                        <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.RequestSupport" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-headset text-warning"></i>
-                            <span>طلب الدعم</span>
-                        </button>
-                    </form>
-
-                    <form asp-action="SimulateCustomerAction" method="post" class="d-inline-flex gap-1">
-                        <input type="hidden" name="orderId" value="@Model.Id" />
-                        <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                        <input type="text" name="textBody" class="form-control form-control-sm" placeholder="سبب الإلغاء أو رد نصي..." required style="width: 165px;" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark">إرسال</button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- AI Voice Call Fallback Simulation -->
-            <div class="col-xl-5 border-start-xl">
-                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-xl-end">
-                    <span class="text-muted small fw-semibold me-1">مكالمة AI البديلة:</span>
-
-                    <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
-                        <input type="hidden" name="OrderId" value="@Model.Id" />
-                        <input type="hidden" name="Reason" value="@VoiceFallbackReason.MessageUnreadOrIgnored" />
-                        <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-telephone-forward text-primary"></i>
-                            <span>لم تُقرأ؟ اتصال AI</span>
-                        </button>
-                    </form>
-
-                    <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
-                        <input type="hidden" name="OrderId" value="@Model.Id" />
-                        <input type="hidden" name="Reason" value="@VoiceFallbackReason.NoWhatsAppOnNumber" />
-                        <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
-                        <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-wifi-off text-secondary"></i>
-                            <span>بدون واتساب؟ اتصال AI</span>
-                        </button>
-                    </form>
-                </div>
+@if (features.EnableSimulationTools || features.EnableVoiceFallback)
+{
+    <!-- Compact & Clean Testing / Simulation Toolbar -->
+    <div class="co-card mb-4">
+        <div class="co-card-header">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-sliders text-secondary"></i>
+                <h6 class="co-card-title">أدوات المحاكاة والاختبار السريع</h6>
+                <span class="text-muted small d-none d-md-inline">
+                    — @(features.EnableVoiceFallback ? "لتجربة رد العميل على الواتساب أو تجربة مكالمة الـ AI الصوتية" : "لتجربة رد العميل على الواتساب")
+                </span>
             </div>
         </div>
-    </div>
-</div>
+        <div class="co-card-body py-3">
+            <div class="row g-3 align-items-center">
+                @if (features.EnableSimulationTools)
+                {
+                    <!-- WhatsApp Reply Simulation -->
+                    <div class="@(features.EnableVoiceFallback ? "col-xl-7" : "col-12")">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="text-muted small fw-semibold me-1">محاكاة رد واتساب:</span>
 
-@if (voiceLogs.Any())
+                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
+                                <input type="hidden" name="orderId" value="@Model.Id" />
+                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
+                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.ConfirmOrder" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-check-circle-fill text-success"></i>
+                                    <span>تأكيد الطلب</span>
+                                </button>
+                            </form>
+
+                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
+                                <input type="hidden" name="orderId" value="@Model.Id" />
+                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
+                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.CancelOrder" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-x-circle-fill text-danger"></i>
+                                    <span>إلغاء الطلب</span>
+                                </button>
+                            </form>
+
+                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
+                                <input type="hidden" name="orderId" value="@Model.Id" />
+                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
+                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.RequestSupport" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-headset text-warning"></i>
+                                    <span>طلب الدعم</span>
+                                </button>
+                            </form>
+
+                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline-flex gap-1">
+                                <input type="hidden" name="orderId" value="@Model.Id" />
+                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
+                                <input type="text" name="textBody" class="form-control form-control-sm" placeholder="سبب الإلغاء أو رد نصي..." required style="width: 165px;" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark">إرسال</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                @if (features.EnableVoiceFallback)
+                {
+                    <!-- AI Voice Call Fallback Simulation -->
+                    <div class="@(features.EnableSimulationTools ? "col-xl-5 border-start-xl" : "col-12")">
+                        <div class="d-flex flex-wrap gap-2 align-items-center @(features.EnableSimulationTools ? "justify-content-xl-end" : "")">
+                            <span class="text-muted small fw-semibold me-1">مكالمة AI البديلة:</span>
+
+                            <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
+                                <input type="hidden" name="OrderId" value="@Model.Id" />
+                                <input type="hidden" name="Reason" value="@VoiceFallbackReason.MessageUnreadOrIgnored" />
+                                <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-telephone-forward text-primary"></i>
+                                    <span>لم تُقرأ؟ اتصال AI</span>
+                                </button>
+                            </form>
+
+                            <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
+                                <input type="hidden" name="OrderId" value="@Model.Id" />
+                                <input type="hidden" name="Reason" value="@VoiceFallbackReason.NoWhatsAppOnNumber" />
+                                <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
+                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-wifi-off text-secondary"></i>
+                                    <span>بدون واتساب؟ اتصال AI</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (features.EnableVoiceFallback && voiceLogs.Any())
 {
     <!-- AI Voice Call Transcript Log (#ivr-fallback) -->
     <div class="co-card mb-4">

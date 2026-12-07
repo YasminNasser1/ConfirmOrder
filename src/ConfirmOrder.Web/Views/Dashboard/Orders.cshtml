@@ -1,6 +1,8 @@
 @model OrdersListViewModel
+@inject IOptions<FeatureFlagsOptions> FeatureFlagsOptions
 @{
     ViewData["Title"] = "إدارة الأوردرات";
+    var features = FeatureFlagsOptions.Value;
     var selected = Model.SelectedStatus;
     var paged = Model.Orders;
 }
@@ -11,10 +13,13 @@
         <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">سجل وإدارة الأوردرات</h4>
         <p class="text-muted small mb-0">تصفح جميع الطلبات الواردة من متجرك، ابحث برقم الطلب أو العميل، وتابع حالة التأكيد عبر الواتساب.</p>
     </div>
-    <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#simOrderModal">
-        <i class="bi bi-plus-lg"></i>
-        <span>أوردر تجريبي (Simulate)</span>
-    </button>
+    @if (features.EnableSimulationTools)
+    {
+        <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#simOrderModal">
+            <i class="bi bi-plus-lg"></i>
+            <span>أوردر تجريبي (Simulate)</span>
+        </button>
+    }
 </div>
 
 <!-- Orders Table Card with Integrated Filter Bar -->
@@ -97,49 +102,52 @@
     }
 </div>
 
-<!-- Simulate Order Modal -->
-<div class="modal fade" id="simOrderModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-            <form asp-action="SimulateNewOrder" method="post">
-                <div class="modal-header border-bottom pb-3 pt-4 px-4">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="co-stat-icon indigo">
-                            <i class="bi bi-send-check"></i>
+@if (features.EnableSimulationTools)
+{
+    <!-- Simulate Order Modal -->
+    <div class="modal fade" id="simOrderModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <form asp-action="SimulateNewOrder" method="post">
+                    <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="co-stat-icon indigo">
+                                <i class="bi bi-send-check"></i>
+                            </div>
+                            <div>
+                                <h6 class="modal-title fw-bold mb-0">محاكاة استقبال أوردر جديد</h6>
+                                <span class="text-muted small">سيتم إرسال رسالة تأكيد واتساب للرقم المدخل فوراً</span>
+                            </div>
                         </div>
-                        <div>
-                            <h6 class="modal-title fw-bold mb-0">محاكاة استقبال أوردر جديد</h6>
-                            <span class="text-muted small">سيتم إرسال رسالة تأكيد واتساب للرقم المدخل فوراً</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label">اسم العميل</label>
+                            <input name="customerName" class="form-control" value="ياسمين ناصر" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">رقم موبايل العميل (واتساب)</label>
+                            <input name="customerPhone" class="form-control font-mono-num" value="01099887766" dir="ltr" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">اسم المنتج</label>
+                            <input name="productName" class="form-control" value="Knitted Blouse - Baby Pink" required />
+                        </div>
+                        <div class="mb-1">
+                            <label class="form-label">إجمالي الطلب (ج.م)</label>
+                            <input name="totalAmount" type="number" step="0.01" class="form-control font-mono-num" value="879.00" required />
                         </div>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label">اسم العميل</label>
-                        <input name="customerName" class="form-control" value="ياسمين ناصر" required />
+                    <div class="modal-footer border-top pt-3 pb-3 px-4">
+                        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إلغاء</button>
+                        <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-send"></i>
+                            <span>إرسال الأوردر الآن</span>
+                        </button>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">رقم موبايل العميل (واتساب)</label>
-                        <input name="customerPhone" class="form-control font-mono-num" value="01099887766" dir="ltr" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">اسم المنتج</label>
-                        <input name="productName" class="form-control" value="Knitted Blouse - Baby Pink" required />
-                    </div>
-                    <div class="mb-1">
-                        <label class="form-label">إجمالي الطلب (ج.م)</label>
-                        <input name="totalAmount" type="number" step="0.01" class="form-control font-mono-num" value="879.00" required />
-                    </div>
-                </div>
-                <div class="modal-footer border-top pt-3 pb-3 px-4">
-                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-send"></i>
-                        <span>إرسال الأوردر الآن</span>
-                    </button>
-                </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
-</div>
+}

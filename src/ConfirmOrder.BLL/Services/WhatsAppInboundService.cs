@@ -10,8 +10,10 @@ using ConfirmOrder.Shared.Common;
 using ConfirmOrder.Shared.Constants;
 using ConfirmOrder.Shared.DTOs.WhatsApp;
 using ConfirmOrder.Shared.Enums;
+using ConfirmOrder.Shared.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ConfirmOrder.BLL.Services;
 
@@ -22,6 +24,7 @@ public class WhatsAppInboundService : IWhatsAppInboundService
     private readonly IWhatsAppProvider _whatsAppProvider;
     private readonly IStoreSyncService _storeSyncService;
     private readonly IPrepaidOfferService _prepaidOfferService;
+    private readonly FeatureFlagsOptions _featureFlags;
     private readonly ILogger<WhatsAppInboundService> _logger;
 
     public WhatsAppInboundService(
@@ -30,6 +33,7 @@ public class WhatsAppInboundService : IWhatsAppInboundService
         IWhatsAppProvider whatsAppProvider,
         IStoreSyncService storeSyncService,
         IPrepaidOfferService prepaidOfferService,
+        IOptions<FeatureFlagsOptions> featureFlags,
         ILogger<WhatsAppInboundService> logger)
     {
         _unitOfWork = unitOfWork;
@@ -37,6 +41,7 @@ public class WhatsAppInboundService : IWhatsAppInboundService
         _whatsAppProvider = whatsAppProvider;
         _storeSyncService = storeSyncService;
         _prepaidOfferService = prepaidOfferService;
+        _featureFlags = featureFlags.Value;
         _logger = logger;
     }
 
@@ -222,7 +227,7 @@ public class WhatsAppInboundService : IWhatsAppInboundService
 
         await SendAndLogOutboundTextAsync(tenantId, order, normalizedPhone, replyText, cancellationToken);
 
-        if (buttonId == WhatsAppButtonIds.ConfirmOrder)
+        if (_featureFlags.EnablePrepaidCheckout && buttonId == WhatsAppButtonIds.ConfirmOrder)
         {
             await _prepaidOfferService.TrySendPrepaidOfferAfterConfirmationAsync(order, cancellationToken);
         }

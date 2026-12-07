@@ -7,9 +7,11 @@ using ConfirmOrder.Shared.Common;
 using ConfirmOrder.Shared.Enums;
 using ConfirmOrder.Shared.Events;
 using ConfirmOrder.Shared.Features.VoiceFallback;
+using ConfirmOrder.Shared.Options;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ConfirmOrder.BLL.Consumers;
 
@@ -19,6 +21,7 @@ public class SendOrderConfirmationConsumer : IConsumer<OrderCreatedEvent>
     private readonly ITenantProvider _tenantProvider;
     private readonly IWhatsAppProvider _whatsAppProvider;
     private readonly IVoiceFallbackService _voiceFallbackService;
+    private readonly FeatureFlagsOptions _featureFlags;
     private readonly ILogger<SendOrderConfirmationConsumer> _logger;
 
     public SendOrderConfirmationConsumer(
@@ -26,12 +29,14 @@ public class SendOrderConfirmationConsumer : IConsumer<OrderCreatedEvent>
         ITenantProvider tenantProvider,
         IWhatsAppProvider whatsAppProvider,
         IVoiceFallbackService voiceFallbackService,
+        IOptions<FeatureFlagsOptions> featureFlags,
         ILogger<SendOrderConfirmationConsumer> logger)
     {
         _unitOfWork = unitOfWork;
         _tenantProvider = tenantProvider;
         _whatsAppProvider = whatsAppProvider;
         _voiceFallbackService = voiceFallbackService;
+        _featureFlags = featureFlags.Value;
         _logger = logger;
     }
 
@@ -89,8 +94,8 @@ public class SendOrderConfirmationConsumer : IConsumer<OrderCreatedEvent>
             order.OrderNumber, messageLog.Status);
 
         // Feature 3 (#ivr-fallback): "مفيش واتساب؟ المكالمة تلقائية"
-        // If WhatsApp delivery failed and the tenant is subscribed to ProAiVoice bundle, immediately fall back to an AI Voice Call!
-        if (!sendResult.IsSuccess && order.Tenant.ShouldTriggerAiVoiceFallback())
+        // If Voice Fallback is enabled and WhatsApp delivery failed for a ProAiVoice tenant, trigger AI Voice Call.
+        if (_featureFlags.EnableVoiceFallback && !sendResult.IsSuccess && order.Tenant.ShouldTriggerAiVoiceFallback())
         {
             _logger.LogInformation(
                 "WhatsApp delivery failed for Order #{OrderNumber} (Tenant {TenantId}). Automatically triggering AI Voice Call fallback.",

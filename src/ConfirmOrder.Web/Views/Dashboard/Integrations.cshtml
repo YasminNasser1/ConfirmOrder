@@ -186,6 +186,18 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-light border text-primary d-inline-flex align-items-center gap-1"
+                                            onclick="openSetupGuideModal(this)"
+                                            data-platform="@item.PlatformType"
+                                            data-store="@item.StoreUrl"
+                                            data-webhook="@item.WebhookUrl"
+                                            data-apikey="@item.ApiKey"
+                                            data-secret="@item.WebhookSecret"
+                                            title="دليل خطوات الربط">
+                                        <i class="bi bi-book"></i>
+                                        <span>طريقة الربط</span>
+                                    </button>
                                     <button type="button" class="btn btn-sm btn-light border text-secondary" onclick="openQrModal()" title="حالة الواتساب">
                                         <i class="bi bi-qr-code-scan text-success"></i>
                                     </button>
@@ -216,6 +228,18 @@
                                                     <div class="mb-3">
                                                         <label class="form-label">Store API Key (لتحديث حالة الطلب تلقائياً في EasyOrder)</label>
                                                         <input name="StoreApiAccessToken" class="form-control font-mono-num" dir="ltr" placeholder="@(item.HasStoreApiAccessToken ? "محفوظ مسبقاً (اتركه فارغاً للاحتفاظ به)" : "أدخل مفتاح API من إعدادات متجرك")" />
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">
+                                                            @(item.PlatformType == PlatformType.Shopify ? "Shopify Webhook Signing Secret (مطلوب للتحقق من طلبات شوبيفاي)" : "Webhook Signing Secret (اختياري)")
+                                                        </label>
+                                                        <input name="WebhookSecret" class="form-control font-mono-num" dir="ltr" placeholder="اتركه فارغاً للاحتفاظ بالحالي (@item.WebhookSecret)" />
+                                                        @if (item.PlatformType == PlatformType.Shopify)
+                                                        {
+                                                            <div class="form-text small text-muted">
+                                                                تنسخه من Shopify Admin &larr; Settings &larr; Notifications &larr; Webhooks (Signing secret).
+                                                            </div>
+                                                        }
                                                     </div>
                                                     <div class="mb-3">
                                                         <label class="form-label">رابط استلام التحديثات (Store Sync Webhook URL)</label>
@@ -251,6 +275,86 @@
 
         <partial name="_PaginationPartial" model='PaginationViewModel.FromPagedResult(paged, "Integrations", "متجر", null, Model.SearchQuery)' />
     }
+</div>
+
+<!-- Setup Guide Modal -->
+<div class="modal fade" id="setupGuideModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="co-stat-icon indigo">
+                        <i class="bi bi-book"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0" id="guideModalTitle">دليل ربط المتجر</h6>
+                        <span class="text-muted small font-mono-num" dir="ltr" id="guideStoreUrl"></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Webhook URL -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">رابط الـ Webhook الخاص بمتجرك (POST)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" class="form-control bg-light font-mono-num" id="guideWebhookUrl" readonly dir="ltr" />
+                        <button class="btn btn-light border" type="button" onclick="copyText('guideWebhookUrl', this)">
+                            <i class="bi bi-clipboard"></i> نسخ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Credentials row -->
+                <div class="row g-2 mb-4" id="guideCredentialsRow">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">X-Api-Key</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control bg-light font-mono-num" id="guideApiKey" readonly dir="ltr" />
+                            <button class="btn btn-light border" type="button" onclick="copyText('guideApiKey', this)">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Webhook Secret</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control bg-light font-mono-num" id="guideWebhookSecret" readonly dir="ltr" />
+                            <button class="btn btn-light border" type="button" onclick="copyText('guideWebhookSecret', this)">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Platform Steps -->
+                <div class="bg-light border rounded-3 p-3 mb-4">
+                    <h6 class="fw-bold small mb-2 text-dark">
+                        <i class="bi bi-list-check text-primary me-1"></i>
+                        خطوات الربط خطوة بخطوة:
+                    </h6>
+                    <ol class="mb-0 ps-3 small text-secondary d-flex flex-column gap-2" id="guideStepsList"></ol>
+                </div>
+
+                <!-- JSON Payload Example -->
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-bold small mb-0">
+                            <i class="bi bi-braces text-secondary me-1"></i>
+                            مثال JSON جاهز للنسخ (للتاجر أو المبرمج)
+                        </label>
+                        <button type="button" class="btn btn-sm btn-light border" onclick="copyRawText('guideJsonExample', this)">
+                            <i class="bi bi-clipboard"></i> نسخ الـ JSON
+                        </button>
+                    </div>
+                    <pre class="bg-dark text-light rounded-3 p-3 small font-mono-num mb-0" dir="ltr" style="max-height: 280px; overflow: auto;"><code id="guideJsonExample"></code></pre>
+                </div>
+            </div>
+            <div class="modal-footer border-top pt-3 pb-3 px-4">
+                <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إغلاق</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- WhatsApp QR Code Modal -->
@@ -371,6 +475,123 @@
                 await fetch('/Dashboard/WhatsAppQrLogout', { method: 'POST' });
                 setTimeout(refreshQrStatus, 1500);
             } catch { }
+        }
+
+        function copyRawText(elementId, btn) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            navigator.clipboard.writeText(el.textContent || '');
+            if (btn) {
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check2 text-success"></i> تم النسخ';
+                setTimeout(() => { btn.innerHTML = originalHtml; }, 1800);
+            }
+        }
+
+        function openSetupGuideModal(btn) {
+            const platform = (btn.dataset.platform || 'Custom').trim();
+            const storeUrl = btn.dataset.store || '';
+            const webhookUrl = btn.dataset.webhook || '';
+            const apiKey = btn.dataset.apikey || '';
+            const secret = btn.dataset.secret || '';
+
+            document.getElementById('guideModalTitle').textContent = `دليل ربط منصة ${platform}`;
+            document.getElementById('guideStoreUrl').textContent = storeUrl;
+            document.getElementById('guideWebhookUrl').value = webhookUrl;
+            document.getElementById('guideApiKey').value = apiKey;
+            document.getElementById('guideWebhookSecret').value = secret;
+
+            const guides = {
+                EasyOrder: {
+                    steps: [
+                        'افتح لوحة تحكم <strong>EasyOrder</strong> &larr; <strong>الإعدادات (Settings)</strong> &larr; <strong>Webhooks</strong>.',
+                        'اضغط إضافة Webhook جديد لحدث <strong>إنشاء طلب (Order Created)</strong> والصق <strong>رابط الـ Webhook</strong> الموجود بالأعلى.',
+                        '(اختياري) إذا أضفت Secret في EasyOrder، افتح زر <strong>تعديل</strong> هنا والصقه في خانة <strong>Webhook Signing Secret</strong>. وإلا اترك المفتاح التلقائي كما هو.',
+                        'لتحديث حالة الطلب تلقائياً في EasyOrder بعد تأكيد العميل على الواتساب، انسخ <strong>API Key</strong> من EasyOrder وأضفه في خانة <strong>Store API Key</strong> من زر <strong>تعديل</strong>.'
+                    ],
+                    json: JSON.stringify({
+                        id: "eo-98765",
+                        short_id: "3734",
+                        full_name: "أحمد محمد",
+                        phone: "01012345678",
+                        total_cost: 879.00,
+                        currency: "EGP",
+                        cart_items: [
+                            {
+                                product: { name: "Knitted Blouse" },
+                                variant_name: "Baby Pink - S/M",
+                                quantity: 1,
+                                price: 879.00
+                            }
+                        ]
+                    }, null, 2)
+                },
+                Shopify: {
+                    steps: [
+                        'افتح <strong>Shopify Admin</strong> &larr; <strong>Settings</strong> &larr; <strong>Notifications</strong> &larr; <strong>Webhooks</strong>.',
+                        'اضغط <strong>Create webhook</strong>، واختر Event: <strong>Order creation</strong> و Format: <strong>JSON</strong>.',
+                        'الصق <strong>رابط الـ Webhook</strong> الموجود بالأعلى في خانة URL واحفظ.',
+                        '<strong>خطوة مهمة جداً:</strong> في أسفل صفحة Webhooks في شوبيفاي ستجد <strong>Signing secret</strong> (يبدأ أو يظهر بجانب جملة All your webhooks will be signed with...). انسخه واضغط <strong>تعديل</strong> بجانب متجرك هنا والصقه في خانة <strong>Shopify Webhook Signing Secret</strong> حتى يتم التحقق من توقيع <code>X-Shopify-Hmac-Sha256</code> بنجاح.'
+                    ],
+                    json: JSON.stringify({
+                        id: 5678901234,
+                        name: "#3734",
+                        total_price: "879.00",
+                        currency: "EGP",
+                        note: "الاتصال قبل التوصيل",
+                        customer: {
+                            first_name: "أحمد",
+                            last_name: "محمد",
+                            phone: "+201012345678"
+                        },
+                        shipping_address: {
+                            name: "أحمد محمد",
+                            phone: "+201012345678"
+                        },
+                        line_items: [
+                            {
+                                title: "Knitted Blouse",
+                                variant_title: "Baby Pink - S/M",
+                                quantity: 1,
+                                price: "879.00"
+                            }
+                        ]
+                    }, null, 2)
+                },
+                Custom: {
+                    steps: [
+                        'أرسل طلب <code>POST</code> بصيغة <code>application/json</code> إلى <strong>رابط الـ Webhook</strong> الموجود بالأعلى عند إنشاء أي طلب جديد.',
+                        'أضف الهيدر <code>X-Api-Key</code> بقيمة الـ <strong>ApiKey</strong> الخاصة بمتجرك (أو أرسل توقيع HMAC-SHA256 Hex للـ body في هيدر <code>X-Signature</code> باستخدام الـ <strong>Webhook Secret</strong>).',
+                        'تأكد من إرسال الحقول الأساسية: <code>externalOrderId</code> و <code>customerPhone</code> (يفضل بالصيغة الدولية أو المحلية مثل <code>01012345678</code>).',
+                        'انسخ مثال الـ JSON بالأسفل وأرسله لمبرمج موقعك لتجربة الربط مباشرة.'
+                    ],
+                    json: JSON.stringify({
+                        externalOrderId: "ORD-1001",
+                        orderNumber: "3734",
+                        customerName: "أحمد محمد",
+                        customerPhone: "01012345678",
+                        totalAmount: 879.00,
+                        currency: "EGP",
+                        notes: "الاتصال قبل التوصيل",
+                        items: [
+                            {
+                                productName: "Knitted Blouse",
+                                variant: "Baby Pink - S/M",
+                                quantity: 1,
+                                unitPrice: 879.00
+                            }
+                        ]
+                    }, null, 2)
+                }
+            };
+
+            const selected = guides[platform] || guides.Custom;
+            const stepsList = document.getElementById('guideStepsList');
+            stepsList.innerHTML = selected.steps.map(s => `<li>${s}</li>`).join('');
+            document.getElementById('guideJsonExample').textContent = selected.json;
+
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('setupGuideModal'));
+            modal.show();
         }
 
         document.addEventListener('DOMContentLoaded', refreshQrStatus);

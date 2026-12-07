@@ -7,8 +7,10 @@ using ConfirmOrder.Shared.Common;
 using ConfirmOrder.Shared.Constants;
 using ConfirmOrder.Shared.Enums;
 using ConfirmOrder.Shared.Features.VoiceFallback;
+using ConfirmOrder.Shared.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ConfirmOrder.BLL.Features.VoiceFallback;
 
@@ -18,6 +20,7 @@ public class VoiceFallbackService : IVoiceFallbackService
     private readonly IAiVoiceCallProvider _voiceCallProvider;
     private readonly IPrepaidOfferService _prepaidOfferService;
     private readonly IStoreSyncService _storeSyncService;
+    private readonly FeatureFlagsOptions _featureFlags;
     private readonly ILogger<VoiceFallbackService> _logger;
 
     public VoiceFallbackService(
@@ -25,12 +28,14 @@ public class VoiceFallbackService : IVoiceFallbackService
         IAiVoiceCallProvider voiceCallProvider,
         IPrepaidOfferService prepaidOfferService,
         IStoreSyncService storeSyncService,
+        IOptions<FeatureFlagsOptions> featureFlags,
         ILogger<VoiceFallbackService> logger)
     {
         _unitOfWork = unitOfWork;
         _voiceCallProvider = voiceCallProvider;
         _prepaidOfferService = prepaidOfferService;
         _storeSyncService = storeSyncService;
+        _featureFlags = featureFlags.Value;
         _logger = logger;
     }
 
@@ -38,6 +43,8 @@ public class VoiceFallbackService : IVoiceFallbackService
         TriggerVoiceFallbackRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnableVoiceFallback)
+            return Result<VoiceCallLogDto>.Failure("ميزة المكالمات الصوتية التلقائية غير مفعلة حالياً.", ErrorCodes.FeatureDisabled);
         var order = await _unitOfWork.Orders.Query()
             .IgnoreQueryFilters()
             .Include(o => o.Tenant)
@@ -111,8 +118,8 @@ public class VoiceFallbackService : IVoiceFallbackService
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // If the customer confirmed during the AI voice call and the tenant also has Prepaid 5% Upsell enabled, send the payment offer!
-        if (outcome.IsConfirmed && order.Tenant.ShouldSendPrepaidUpsell())
+        // If the customer confirmed during the AI voice call and Prepaid 5% Upsell is enabled, send the payment offer.
+        if (_featureFlags.EnablePrepaidCheckout && outcome.IsConfirmed && order.Tenant.ShouldSendPrepaidUpsell())
         {
             await _prepaidOfferService.TrySendPrepaidOfferAfterConfirmationAsync(order, cancellationToken);
         }
@@ -139,6 +146,9 @@ public class VoiceFallbackService : IVoiceFallbackService
 
     public async Task<int> ProcessUnreadOrdersFallbackBatchAsync(CancellationToken cancellationToken = default)
     {
+        if (!_featureFlags.EnableVoiceFallback)
+            return 0;
+
         var now = DateTime.UtcNow;
 
         // Only query orders belonging to active ProAiVoice tenants who have EnableAiVoiceFallback = true
