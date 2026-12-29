@@ -13,5 +13,6 @@ public interface IIntegrationService
         string? baseWebhookUrl = null);
     Task<Result<IntegrationResponse>> UpdateAsync(Guid integrationId, UpdateIntegrationRequest request, CancellationToken cancellationToken = default, string? baseWebhookUrl = null);
     Task<Result<IntegrationResponse>> RotateKeysAsync(Guid integrationId, CancellationToken cancellationToken = default, string? baseWebhookUrl = null);
+    Task<Result> DeleteAsync(Guid integrationId, CancellationToken cancellationToken = default);
     Task<Result<IntegrationResponse>> CompleteEmbeddedSignupAsync(EmbeddedSignupCallbackRequest request, CancellationToken cancellationToken = default, string? baseWebhookUrl = null);
 }

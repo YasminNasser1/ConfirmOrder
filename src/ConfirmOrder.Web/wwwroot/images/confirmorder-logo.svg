@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="coGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="coGloss" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#coGrad)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#coGloss)"/>
+  <!-- Chat / Order Confirmation Bubble -->
+  <path d="M32 14C21.507 14 13 21.835 13 31.5C13 35.118 14.19 38.48 16.224 41.266L14.25 48.5L21.74 46.588C24.756 48.135 28.263 49 32 49C42.493 49 51 41.165 51 31.5C51 21.835 42.493 14 32 14Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Crisp Checkmark -->
+  <path d="M23.5 31.8L29.2 37.5L41 25.7" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

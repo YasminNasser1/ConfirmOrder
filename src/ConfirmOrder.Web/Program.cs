@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
 using ConfirmOrder.BLL;
+using ConfirmOrder.BLL.Interfaces;
 using ConfirmOrder.DAL;
 using ConfirmOrder.DAL.Data;
+using ConfirmOrder.DAL.Entities;
+using ConfirmOrder.Shared.Enums;
 using ConfirmOrder.Shared.Options;
 using ConfirmOrder.Web.Middleware;
 using ConfirmOrder.Web.Services;
@@ -28,17 +31,38 @@ builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-ApplyDatabaseMigrations(app.Services);
+ApplyDatabaseMigrations(app.Services, app.Configuration);
 TryEnsureWhatsAppGatewayProcessRunning(app.Environment.ContentRootPath);
 ConfigurePipeline(app);
 
 app.Run();
 
-static void ApplyDatabaseMigrations(IServiceProvider services)
+static void ApplyDatabaseMigrations(IServiceProvider services, IConfiguration configuration)
 {
     using var scope = services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+
+    if (!db.Users.Any(u => u.Role == UserRole.SuperAdmin))
+    {
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var adminEmail = (configuration["Admin:Email"] ?? "admin@confirmorder.com").Trim().ToLowerInvariant();
+        var adminPassword = configuration["Admin:Password"] ?? "Admin@2026!";
+
+        if (!db.Users.Any(u => u.Email == adminEmail))
+        {
+            db.Users.Add(new User
+            {
+                TenantId = null,
+                FullName = "ConfirmOrder Admin",
+                Email = adminEmail,
+                PasswordHash = hasher.HashPassword(adminPassword),
+                Role = UserRole.SuperAdmin,
+                IsActive = true
+            });
+            db.SaveChanges();
+        }
+    }
 }
 
 static void TryEnsureWhatsAppGatewayProcessRunning(string contentRootPath)

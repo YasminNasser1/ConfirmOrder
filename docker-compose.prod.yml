@@ -85,6 +85,8 @@ services:
       FeatureFlags__EnablePrepaidCheckout: "${FEATURE_ENABLE_PREPAID:-false}"
       FeatureFlags__EnableVoiceFallback: "${FEATURE_ENABLE_VOICE:-false}"
       FeatureFlags__EnableSimulationTools: "${FEATURE_ENABLE_SIMULATION:-false}"
+      Admin__Email: "${ADMIN_EMAIL:-admin@confirmorder.com}"
+      Admin__Password: "${ADMIN_PASSWORD:-Admin@2026!}"
     depends_on:
       - sqlserver
       - whatsapp-gateway

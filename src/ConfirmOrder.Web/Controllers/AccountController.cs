@@ -1,5 +1,6 @@
 using ConfirmOrder.BLL.Interfaces;
 using ConfirmOrder.Shared.DTOs.Auth;
+using ConfirmOrder.Shared.Enums;
 using ConfirmOrder.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,7 +34,9 @@ public class AccountController : Controller
         }
 
         await _cookieAuthService.SignInAsync(HttpContext, result.Value!);
-        return RedirectToAction("Index", "Dashboard");
+        return result.Value!.Role == UserRole.SuperAdmin
+            ? RedirectToAction("Index", "Admin")
+            : RedirectToAction("Index", "Dashboard");
     }
 
     [HttpGet]
@@ -53,7 +56,9 @@ public class AccountController : Controller
         }
 
         await _cookieAuthService.SignInAsync(HttpContext, result.Value!);
-        return RedirectToAction("Index", "Dashboard");
+        return result.Value!.Role == UserRole.SuperAdmin
+            ? RedirectToAction("Index", "Admin")
+            : RedirectToAction("Index", "Dashboard");
     }
 
     [HttpPost]

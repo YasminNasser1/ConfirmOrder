@@ -143,6 +143,15 @@ public class DashboardController : Controller
     }
 
     [HttpPost]
+    public async Task<IActionResult> DeleteIntegration(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _integrationService.DeleteAsync(id, cancellationToken);
+        SetNotificationFromResult(result, "تم حذف المتجر بنجاح.");
+
+        return RedirectToAction(nameof(Integrations));
+    }
+
+    [HttpPost]
     public async Task<IActionResult> EmbeddedSignupCallback([FromBody] EmbeddedSignupCallbackRequest model, CancellationToken cancellationToken)
     {
         var result = await _integrationService.CompleteEmbeddedSignupAsync(model, cancellationToken);

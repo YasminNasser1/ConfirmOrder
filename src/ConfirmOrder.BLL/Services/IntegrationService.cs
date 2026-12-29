@@ -155,6 +155,23 @@ public class IntegrationService : IIntegrationService
         return Result<IntegrationResponse>.Success(MapToResponse(integration, baseWebhookUrl));
     }
 
+    public async Task<Result> DeleteAsync(Guid integrationId, CancellationToken cancellationToken = default)
+    {
+        var integration = await _unitOfWork.TenantIntegrations.GetByIdAsync(integrationId, cancellationToken);
+        if (integration is null)
+            return Result.Failure("المتجر غير موجود.", ErrorCodes.NotFound);
+
+        var hasOrders = await _unitOfWork.Orders.AnyAsync(o => o.TenantIntegrationId == integrationId, cancellationToken);
+        if (hasOrders)
+            return Result.Failure("لا يمكن حذف متجر مرتبط بأوردرات مسجلة، يمكنك إيقافه من تعديل المتجر.");
+
+        _unitOfWork.TenantIntegrations.Remove(integration);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Deleted integration {IntegrationId} for tenant {TenantId}", integrationId, integration.TenantId);
+        return Result.Success();
+    }
+
     public async Task<Result<IntegrationResponse>> CompleteEmbeddedSignupAsync(
         EmbeddedSignupCallbackRequest request,
         CancellationToken cancellationToken = default,

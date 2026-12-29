@@ -1,0 +1,313 @@
+@using ConfirmOrder.Shared.DTOs.Admin
+@using ConfirmOrder.Shared.Enums
+@model AdminDashboardDto
+@{
+    ViewData["Title"] = "لوحة الأدمن - إدارة التجار";
+    var summary = Model.Summary;
+}
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1" style="font-size: 1.25rem;">إدارة التجار والباقات (Super Admin)</h4>
+        <p class="text-muted small mb-0">متابعة جميع المتاجر المشتركة في ConfirmOrder، باقاتهم، استهلاك الرسائل، وشحن الرصيد بضغطة زر.</p>
+    </div>
+</div>
+
+<!-- Platform KPI Cards -->
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+    <div class="col">
+        <div class="co-stat-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="co-stat-label">إجمالي التجار</div>
+                    <div class="co-stat-value font-mono-num">@summary.TotalTenants</div>
+                </div>
+                <div class="co-stat-icon indigo">
+                    <i class="bi bi-shops"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                <span>الحسابات النشطة</span>
+                <span class="fw-semibold font-mono-num text-success">@summary.ActiveTenants نشط</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="co-stat-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="co-stat-label">إجمالي الأوردرات</div>
+                    <div class="co-stat-value font-mono-num">@summary.TotalOrders</div>
+                </div>
+                <div class="co-stat-icon blue">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                <span>عبر جميع المتاجر</span>
+                <i class="bi bi-graph-up text-primary"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="co-stat-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="co-stat-label">الرسائل المستهلكة</div>
+                    <div class="co-stat-value font-mono-num">@summary.TotalMessagesUsed</div>
+                </div>
+                <div class="co-stat-icon emerald">
+                    <i class="bi bi-whatsapp"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                <span>إجمالي الرسائل المرسلة</span>
+                <span class="fw-semibold font-mono-num text-dark">رسالة</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="co-stat-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <div class="co-stat-label">إجمالي الرصيد الموزّع</div>
+                    <div class="co-stat-value font-mono-num">@summary.TotalQuotaAllocated</div>
+                </div>
+                <div class="co-stat-icon amber">
+                    <i class="bi bi-coin"></i>
+                </div>
+            </div>
+            <div class="d-flex align-items-center justify-content-between small text-muted pt-2 border-top">
+                <span>الرصيد المتبقي الكلي</span>
+                <span class="fw-semibold font-mono-num">@Math.Max(0, summary.TotalQuotaAllocated - summary.TotalMessagesUsed)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tenants Table -->
+<div class="co-card">
+    <div class="co-card-header flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="co-card-title">
+                <i class="bi bi-people-fill text-primary"></i>
+                <span>قائمة التجار المشتركين</span>
+            </h6>
+            <span class="co-badge co-badge-slate font-mono-num">@Model.Tenants.Count تاجر</span>
+        </div>
+
+        <form asp-action="Index" method="get" class="co-search-bar">
+            <div class="co-search-input-wrap" style="min-width: 240px;">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" value="@Model.SearchQuery" id="adminSearchInput" class="form-control form-control-sm" placeholder="بحث باسم البراند، الإيميل، الموبايل..." onkeyup="filterTableRows('adminSearchInput', 'adminTenantsTable')" />
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <a asp-action="Index" class="btn btn-sm btn-light border text-muted" title="مسح البحث"><i class="bi bi-x-lg"></i></a>
+            }
+            <button type="submit" class="btn btn-sm btn-light border text-dark">بحث</button>
+        </form>
+    </div>
+
+    @if (!Model.Tenants.Any())
+    {
+        <div class="text-center py-5 px-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 56px; height: 56px; background: #F1F5F9; color: #64748B;">
+                <i class="bi bi-people fs-3"></i>
+            </div>
+            <h6 class="fw-semibold text-secondary mb-0">لا يوجد تجار مسجلون بعد</h6>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table co-table align-middle mb-0" id="adminTenantsTable">
+                <thead>
+                    <tr>
+                        <th>التاجر والبراند</th>
+                        <th>الباقة والحالة</th>
+                        <th>رصيد الرسائل والاستهلاك</th>
+                        <th>النشاط</th>
+                        <th class="text-end">إدارة الرصيد والحساب</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Tenants)
+                    {
+                        var pct = t.MonthlyMessageQuota > 0
+                            ? Math.Min(100, Math.Round((double)t.UsedMessagesThisMonth / t.MonthlyMessageQuota * 100, 1))
+                            : 100;
+                        var barColor = pct >= 90 ? "#EF4444" : pct >= 70 ? "#F59E0B" : "#10B981";
+                        var bundleLabel = t.CurrentBundle switch
+                        {
+                            BundleTier.StarterConfirmation => "Starter",
+                            BundleTier.GrowthPrepaid => "Growth",
+                            BundleTier.ProAiVoice => "Pro AI",
+                            _ => t.CurrentBundle.ToString()
+                        };
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@t.BrandName</div>
+                                <div class="small text-secondary">@t.Name</div>
+                                <div class="small text-muted font-mono-num" dir="ltr">@t.OwnerEmail · @t.OwnerPhone</div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                    <span class="co-badge co-badge-blue">@bundleLabel</span>
+                                    @if (t.IsActive)
+                                    {
+                                        <span class="co-badge co-badge-emerald"><span class="co-badge-dot"></span> نشط</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="co-badge co-badge-rose"><span class="co-badge-dot"></span> موقوف</span>
+                                    }
+                                </div>
+                                <div class="text-muted" style="font-size: 0.75rem;">
+                                    الاشتراك: <strong>@t.SubscriptionStatus</strong>
+                                    @if (t.SubscriptionExpiresAt.HasValue)
+                                    {
+                                        <span class="font-mono-num"> · ينتهي @t.SubscriptionExpiresAt.Value.ToString("yyyy/MM/dd")</span>
+                                    }
+                                </div>
+                            </td>
+                            <td style="min-width: 210px;">
+                                <div class="d-flex justify-content-between align-items-center small mb-1">
+                                    <span class="font-mono-num fw-bold text-dark">@t.UsedMessagesThisMonth / @t.MonthlyMessageQuota</span>
+                                    <span class="font-mono-num text-muted">متبقي: <strong class="@(t.RemainingMessages <= 10 ? "text-danger" : "text-success")">@t.RemainingMessages</strong></span>
+                                </div>
+                                <div class="progress" style="height: 6px; border-radius: 99px; background-color: #E2E8F0;">
+                                    <div class="progress-bar" role="progressbar" style="width: @(pct)%; background-color: @barColor; border-radius: 99px;"></div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small font-mono-num">
+                                    <div><strong class="text-dark">@t.OrdersCount</strong> أوردر</div>
+                                    <div class="text-muted">@t.IntegrationsCount متجر مربوط</div>
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1 flex-nowrap justify-content-end">
+                                    <!-- Quick +500 button -->
+                                    <form asp-action="AddQuota" method="post" class="d-inline m-0">
+                                        <input type="hidden" name="TenantId" value="@t.Id" />
+                                        <input type="hidden" name="AddedMessages" value="500" />
+                                        <button type="submit" class="btn btn-sm btn-light border text-success fw-semibold text-nowrap" onclick="return confirm('إضافة +500 رسالة لـ @t.BrandName؟')" title="شحن سريع +500 رسالة">
+                                            +500
+                                        </button>
+                                    </form>
+
+                                    <!-- Custom Quota Modal Trigger -->
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1 text-nowrap"
+                                            onclick="openAddQuotaModal('@t.Id', '@t.BrandName.Replace("'", "\\'")', '@((int)t.CurrentBundle)')">
+                                        <i class="bi bi-plus-circle"></i>
+                                        <span>شحن رصيد</span>
+                                    </button>
+
+                                    <!-- Reset Monthly Usage -->
+                                    <form asp-action="ResetUsage" method="post" class="d-inline m-0">
+                                        <input type="hidden" name="tenantId" value="@t.Id" />
+                                        <button type="submit" class="btn btn-sm btn-light border text-secondary" onclick="return confirm('تصفير عداد الاستهلاك الشهري لـ @t.BrandName؟')" title="تصفير الاستهلاك الشهري">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                    </form>
+
+                                    <!-- Toggle Active / Suspend -->
+                                    <form asp-action="ToggleStatus" method="post" class="d-inline m-0">
+                                        <input type="hidden" name="tenantId" value="@t.Id" />
+                                        <button type="submit"
+                                                class="btn btn-sm btn-light border @(t.IsActive ? "text-danger" : "text-success")"
+                                                onclick="return confirm('@(t.IsActive ? "إيقاف حساب" : "تفعيل حساب") @t.BrandName؟')"
+                                                title="@(t.IsActive ? "إيقاف الحساب" : "تفعيل الحساب")">
+                                            <i class="bi @(t.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- Add Quota Modal -->
+<div class="modal fade" id="addQuotaModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="AddQuota" method="post">
+                <input type="hidden" name="TenantId" id="quotaTenantId" />
+                <div class="modal-header border-bottom pb-3 pt-4 px-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="co-stat-icon emerald">
+                            <i class="bi bi-coin"></i>
+                        </div>
+                        <div>
+                            <h6 class="modal-title fw-bold mb-0">شحن رصيد رسائل للتاجر</h6>
+                            <span class="text-muted small" id="quotaTenantName"></span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">اختيار سريع للباقة</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border font-mono-num" onclick="setQuotaAmount(100)">+100 رسالة</button>
+                            <button type="button" class="btn btn-sm btn-light border font-mono-num" onclick="setQuotaAmount(500)">+500 رسالة</button>
+                            <button type="button" class="btn btn-sm btn-light border font-mono-num" onclick="setQuotaAmount(1000)">+1000 رسالة</button>
+                            <button type="button" class="btn btn-sm btn-light border font-mono-num" onclick="setQuotaAmount(2500)">+2500 رسالة</button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">عدد الرسائل المضافة</label>
+                        <input type="number" name="AddedMessages" id="quotaAddedMessages" class="form-control font-mono-num" min="1" max="1000000" value="500" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">الباقة (اختياري)</label>
+                        <select name="BundleTier" id="quotaBundleTier" class="form-select">
+                            <option value="">الاحتفاظ بالباقة الحالية</option>
+                            <option value="1">Starter Confirmation</option>
+                            <option value="2">Growth Prepaid</option>
+                            <option value="3">Pro AI Voice</option>
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label">تمديد الاشتراك (بالأيام)</label>
+                        <input type="number" name="ExtendDays" class="form-control font-mono-num" min="0" max="365" value="30" />
+                    </div>
+                </div>
+                <div class="modal-footer border-top pt-3 pb-3 px-4">
+                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-check2-circle"></i>
+                        <span>تأكيد الشحن</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openAddQuotaModal(tenantId, brandName) {
+            document.getElementById('quotaTenantId').value = tenantId;
+            document.getElementById('quotaTenantName').textContent = brandName;
+            document.getElementById('quotaAddedMessages').value = 500;
+            document.getElementById('quotaBundleTier').value = '';
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('addQuotaModal'));
+            modal.show();
+        }
+
+        function setQuotaAmount(amount) {
+            document.getElementById('quotaAddedMessages').value = amount;
+        }
+    </script>
+}

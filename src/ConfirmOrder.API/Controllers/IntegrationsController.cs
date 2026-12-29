@@ -50,6 +50,13 @@ public class IntegrationsController : ApiControllerBase
         return ToActionResult(result);
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _integrationService.DeleteAsync(id, cancellationToken);
+        return ToActionResult(result);
+    }
+
     [HttpPost("embedded-signup")]
     public async Task<IActionResult> CompleteEmbeddedSignup(
         [FromBody] EmbeddedSignupCallbackRequest request,

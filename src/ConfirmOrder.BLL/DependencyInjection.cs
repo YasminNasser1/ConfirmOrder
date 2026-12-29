@@ -37,6 +37,7 @@ public static class DependencyInjection
         // Core Application Services
         services.AddScoped<ITenantProvider, TenantProvider>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IIntegrationService, IntegrationService>();
         services.AddScoped<IOrderIngestionService, OrderIngestionService>();
         services.AddScoped<IOrderQueryService, OrderQueryService>();

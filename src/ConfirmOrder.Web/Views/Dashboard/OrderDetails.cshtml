@@ -49,13 +49,6 @@
                 متزامن مع المتجر @(Model.SyncedToStoreAt.HasValue ? $"({Model.SyncedToStoreAt.Value:hh:mm tt})" : "")
             </span>
         }
-        else
-        {
-            <span class="co-badge co-badge-slate py-1 px-2">
-                <i class="bi bi-cloud-slash"></i>
-                غير متزامن مع المتجر
-            </span>
-        }
     </div>
 </div>
 
@@ -220,102 +213,6 @@
     </div>
 </div>
 
-@if (features.EnableSimulationTools || features.EnableVoiceFallback)
-{
-    <!-- Compact & Clean Testing / Simulation Toolbar -->
-    <div class="co-card mb-4">
-        <div class="co-card-header">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-sliders text-secondary"></i>
-                <h6 class="co-card-title">أدوات المحاكاة والاختبار السريع</h6>
-                <span class="text-muted small d-none d-md-inline">
-                    — @(features.EnableVoiceFallback ? "لتجربة رد العميل على الواتساب أو تجربة مكالمة الـ AI الصوتية" : "لتجربة رد العميل على الواتساب")
-                </span>
-            </div>
-        </div>
-        <div class="co-card-body py-3">
-            <div class="row g-3 align-items-center">
-                @if (features.EnableSimulationTools)
-                {
-                    <!-- WhatsApp Reply Simulation -->
-                    <div class="@(features.EnableVoiceFallback ? "col-xl-7" : "col-12")">
-                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                            <span class="text-muted small fw-semibold me-1">محاكاة رد واتساب:</span>
-
-                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                                <input type="hidden" name="orderId" value="@Model.Id" />
-                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.ConfirmOrder" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-check-circle-fill text-success"></i>
-                                    <span>تأكيد الطلب</span>
-                                </button>
-                            </form>
-
-                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                                <input type="hidden" name="orderId" value="@Model.Id" />
-                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.CancelOrder" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-x-circle-fill text-danger"></i>
-                                    <span>إلغاء الطلب</span>
-                                </button>
-                            </form>
-
-                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline">
-                                <input type="hidden" name="orderId" value="@Model.Id" />
-                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                                <input type="hidden" name="buttonId" value="@WhatsAppButtonIds.RequestSupport" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-headset text-warning"></i>
-                                    <span>طلب الدعم</span>
-                                </button>
-                            </form>
-
-                            <form asp-action="SimulateCustomerAction" method="post" class="d-inline-flex gap-1">
-                                <input type="hidden" name="orderId" value="@Model.Id" />
-                                <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
-                                <input type="text" name="textBody" class="form-control form-control-sm" placeholder="سبب الإلغاء أو رد نصي..." required style="width: 165px;" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark">إرسال</button>
-                            </form>
-                        </div>
-                    </div>
-                }
-
-                @if (features.EnableVoiceFallback)
-                {
-                    <!-- AI Voice Call Fallback Simulation -->
-                    <div class="@(features.EnableSimulationTools ? "col-xl-5 border-start-xl" : "col-12")">
-                        <div class="d-flex flex-wrap gap-2 align-items-center @(features.EnableSimulationTools ? "justify-content-xl-end" : "")">
-                            <span class="text-muted small fw-semibold me-1">مكالمة AI البديلة:</span>
-
-                            <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
-                                <input type="hidden" name="OrderId" value="@Model.Id" />
-                                <input type="hidden" name="Reason" value="@VoiceFallbackReason.MessageUnreadOrIgnored" />
-                                <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-telephone-forward text-primary"></i>
-                                    <span>لم تُقرأ؟ اتصال AI</span>
-                                </button>
-                            </form>
-
-                            <form asp-action="TriggerAiVoiceCall" method="post" class="d-inline">
-                                <input type="hidden" name="OrderId" value="@Model.Id" />
-                                <input type="hidden" name="Reason" value="@VoiceFallbackReason.NoWhatsAppOnNumber" />
-                                <input type="hidden" name="SimulatedDecision" value="CONFIRM" />
-                                <button type="submit" class="btn btn-sm btn-light border text-dark d-inline-flex align-items-center gap-1">
-                                    <i class="bi bi-wifi-off text-secondary"></i>
-                                    <span>بدون واتساب؟ اتصال AI</span>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-}
-
 @if (features.EnableVoiceFallback && voiceLogs.Any())
 {
     <!-- AI Voice Call Transcript Log (#ivr-fallback) -->
@@ -348,58 +245,10 @@
     </div>
 }
 
-<!-- History Timeline & WhatsApp Conversation Log -->
+<!-- WhatsApp Conversation Log -->
 <div class="row g-4">
-    <!-- Status Change Timeline -->
-    <div class="col-lg-5">
-        <div class="co-card h-100">
-            <div class="co-card-header">
-                <h6 class="co-card-title">
-                    <i class="bi bi-clock-history text-secondary"></i>
-                    <span>سجل تغييرات الحالة</span>
-                </h6>
-            </div>
-            <div class="co-card-body">
-                @if (!Model.Histories.Any())
-                {
-                    <div class="text-center text-muted small py-4">لا توجد تغييرات مسجلة بعد.</div>
-                }
-                else
-                {
-                    <div class="co-timeline">
-                        @foreach (var h in Model.Histories)
-                        {
-                            var toStatusInfo = OrderUiHelper.GetStatusDisplay(h.ToStatus);
-                            <div class="co-timeline-item">
-                                <div class="co-timeline-dot"></div>
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-                                    <span class="co-status-badge @toStatusInfo.BadgeClass">
-                                        <i class="bi @toStatusInfo.IconClass"></i>
-                                        <span>@toStatusInfo.Label</span>
-                                    </span>
-                                    <span class="text-muted font-mono-num" style="font-size: 0.74rem;">
-                                        @h.CreatedAt.ToString("yyyy/MM/dd hh:mm tt")
-                                    </span>
-                                </div>
-                                <div class="text-muted small mt-1">
-                                    بواسطة: <span class="text-secondary fw-semibold">@h.ChangedBy</span>
-                                </div>
-                                @if (!string.IsNullOrWhiteSpace(h.Note))
-                                {
-                                    <div class="mt-1 p-2 rounded bg-light border small text-secondary">
-                                        @h.Note
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-
     <!-- WhatsApp Chat Bubbles -->
-    <div class="col-lg-7">
+    <div class="col-12">
         <div class="co-card h-100">
             <div class="co-card-header">
                 <h6 class="co-card-title">

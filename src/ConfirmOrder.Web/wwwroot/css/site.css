@@ -71,7 +71,7 @@ html, body {
 
 .co-sidebar {
     width: var(--co-sidebar-width);
-    background: #0F172A;
+    background: linear-gradient(180deg, #0F172A 0%, #0B1120 100%);
     color: #F8FAFC;
     display: flex;
     flex-direction: column;
@@ -81,6 +81,7 @@ html, body {
     bottom: 0;
     z-index: 1040;
     border-left: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: -4px 0 24px rgba(15, 23, 42, 0.08);
     transition: transform 0.25s ease;
 }
 
@@ -94,18 +95,20 @@ html, body {
     color: #FFFFFF;
 }
 
-.co-brand-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: rgba(16, 185, 129, 0.15);
-    color: #34D399;
-    border: 1px solid rgba(52, 211, 153, 0.25);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
+.co-brand-logo-img {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
     flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+}
+
+.co-topbar-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
 }
 
 .co-brand-text {
@@ -176,9 +179,10 @@ html, body {
 }
 
 .co-nav-link.active {
-    background-color: rgba(255, 255, 255, 0.08);
+    background: linear-gradient(90deg, rgba(79, 70, 229, 0.22) 0%, rgba(79, 70, 229, 0.08) 100%);
     color: #FFFFFF;
     font-weight: 600;
+    border-right: 3px solid #6366F1;
 }
 
 .co-nav-link.active i {
@@ -244,7 +248,7 @@ html, body {
     background: var(--co-surface);
     border: 1px solid var(--co-border);
     border-radius: var(--co-radius-lg);
-    box-shadow: var(--co-shadow-xs);
+    box-shadow: var(--co-shadow-sm);
     overflow: hidden;
 }
 
@@ -294,9 +298,10 @@ html, body {
     cursor: pointer;
 }
 
-.co-stat-card:hover {
+.co-stat-card.clickable:hover {
     border-color: #CBD5E1;
-    box-shadow: var(--co-shadow-sm);
+    box-shadow: var(--co-shadow-md);
+    transform: translateY(-2px);
 }
 
 .co-stat-card.active-card {
